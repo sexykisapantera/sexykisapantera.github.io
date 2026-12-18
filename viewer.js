@@ -40,7 +40,7 @@ function buildReel(i){
  list().forEach((id,n)=>{
   const b=document.createElement('button')
   b.title=b.ariaLabel=label(id,n)
-  b.innerHTML='<img draggable="false" src="media/t'+id+(type==='video'?'.jpg':'.webp')+'" alt="">'+(type==='video'?'<span>'+icon('play')+'</span>':'')
+  b.innerHTML='<img draggable="false" src="media/s'+id+'.webp'+'" alt="">'+(type==='video'?'<span>'+icon('play')+'</span>':'')
   b.onclick=()=>{if(n!==current)show(n)}
   reel.append(b)
  })
@@ -91,6 +91,30 @@ function zoom(on){
   screenBox.scrollTop=(screenBox.scrollHeight-screenBox.clientHeight)/2
  }
 }
+const dimensions={"0": [864, 692], "1": [864, 864], "10": [808, 1436], "11": [864, 864], "12": [864, 864], "13": [808, 1436], "14": [808, 1436], "15": [808, 1436], "16": [808, 1436], "17": [1440, 810], "18": [1440, 810], "19": [1440, 720], "2": [808, 1010], "3": [864, 864], "4": [808, 1436], "5": [808, 1436], "6": [808, 1436], "7": [808, 1748]}
+// Cache small first frames, never the neighbouring MP4 files.
+let nearby=[]
+function warmNeighbours(){
+ if(list().length<2||navigator.connection?.saveData||/2g/.test(navigator.connection?.effectiveType||''))return
+ nearby=[1,-1].map(step=>{
+  const id=list()[(current+step+list().length)%list().length]
+  const image=new Image()
+  image.fetchPriority='low'
+  image.src='media/'+(type==='video'?'f':'')+id+'.webp'
+  return image
+ })
+}
+function frameOf(el){
+ return el.tagName==='VIDEO'&&el.readyState<2?el.still:el
+}
+function fitVideo(){
+ if(!player||document.fullscreenElement)return
+ const [w,h]=dimensions[player.dataset.id]
+ player.style.width=Math.min(w,screenBox.clientHeight*w/h)+'px'
+ player.style.aspectRatio=w+'/'+h
+}
+new ResizeObserver(fitVideo).observe(screenBox)
+document.addEventListener('fullscreenchange',fitVideo)
 let pending=null, moving=null
 const calm=matchMedia('(prefers-reduced-motion:reduce)')
 const tween={duration:560,easing:'cubic-bezier(.34,.02,.2,1)'}
@@ -117,18 +141,22 @@ function show(index,initial=false){
  }
  if(isMovie){
   media.playsInline=true
+  media.dataset.id=id
+  media.still=new Image()
+  media.still.fetchPriority='high'
+  media.poster=media.still.src='media/f'+id+'.webp'
   media.preload='auto'
   media.src='media/'+id+'.mp4'
  }else media.src='media/'+id+'.webp'
  if(!screenBox.firstElementChild){
-  if(isMovie)media.poster='media/t'+id+'.jpg'
+
   present()
  }else{
   player?.pause()
   media.onerror=()=>{if(pending===media){pending=null;$('#caption').textContent=({en:'Could not load media',ru:'Не удалось загрузить работу',uk:'Не вдалося завантажити роботу'})[lang]}}
   if(isMovie){
    media.onloadeddata=()=>{media.onloadeddata=null;present()}
-   media.load()
+   media.still.decode().then(present,()=>{})
   }else media.decode().then(present,()=>{if(media.naturalWidth)present()})
  }
 }
@@ -138,7 +166,7 @@ function capture(el){
  const scale=Math.min(devicePixelRatio,2)
  frame.width=Math.round(rect.width*scale)
  frame.height=Math.round(rect.height*scale)
- frame.getContext('2d').drawImage(el,0,0,frame.width,frame.height)
+ frame.getContext('2d').drawImage(frameOf(el),0,0,frame.width,frame.height)
  frame.className='still'
  return {frame,video:el.tagName==='VIDEO',box:{left:(rect.left-base.left)+'px',top:(rect.top-base.top)+'px',width:rect.width+'px',height:rect.height+'px'}}
 }
@@ -228,7 +256,7 @@ function transition(old,media,direction){
 function commit(media,dir,initial){
  const previous=screenBox.firstElementChild
  const smooth=previous&&!calm.matches&&!zoomed&&!document.fullscreenElement
- const old=smooth&&(player?player.readyState>=2:previous.naturalWidth)?capture(previous):null
+ const old=smooth&&(player?player.readyState>=2||player.still.naturalWidth:previous.naturalWidth)?capture(previous):null
  if(old)old.sides=sides.map(sideState)
  const bar=$('#transport')
  const barTop=bar.hidden?null:bar.getBoundingClientRect().top
@@ -244,11 +272,11 @@ function commit(media,dir,initial){
  reel.scrollTo({left:active.offsetLeft-(reel.clientWidth-active.offsetWidth)/2,behavior:initial||matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})
  if(video){
   const v=player=media
-  if(v.videoWidth)canvasBox.style.setProperty('--ratio',v.videoHeight/v.videoWidth)
+  const [w,h]=dimensions[id];canvasBox.style.setProperty('--ratio',h/w)
   v.onloadedmetadata=()=>{if(v===player){canvasBox.style.setProperty('--ratio',v.videoHeight/v.videoWidth);updateTime()}};v.ontimeupdate=updateTime
   v.onpause=v.onplay=v.onended=playState
   v.onclick=()=>{viewer.focus();playPause()}
-  screenBox.append(v)
+  screenBox.append(v);fitVideo()
   v.playbackRate=speed
   updateTime();sound();playState();fullscreenIcon()
   if(!old)v.play().catch(playState)
@@ -259,6 +287,7 @@ function commit(media,dir,initial){
   screenBox.append(img)
  }
  carousel(dir,!!old)
+ warmNeighbours()
  if(old){
   if(!bar.hidden&&barTop!==null)bar.animate([{translate:'0 '+(barTop-bar.getBoundingClientRect().top)+'px'},{translate:'0 0'}],tween)
   transition(old,media,dir)
@@ -313,7 +342,7 @@ $('#full').onclick=async()=>{
  if(document.fullscreenElement)return document.exitFullscreen()
  try{await canvasBox.requestFullscreen()}catch{player?.webkitEnterFullscreen?.()}
 }
-viewer.onclose=()=>{cancelLoad();moving?.cancel();stop();reel.replaceChildren()}
+viewer.onclose=()=>{nearby=[];cancelLoad();moving?.cancel();stop();reel.replaceChildren()}
 viewer.onkeydown=e=>{
  if(e.key==='Escape'&&!rates.hidden){e.preventDefault();speedMenu(false);rateButton.focus();return}
  if(e.target.tagName==='INPUT')return
@@ -371,7 +400,7 @@ function illuminate(media,smooth){
  let first=true
  function sample(){
   if(media!==screenBox.firstElementChild||!viewer.open)return
-  if(media.tagName==='VIDEO' ? media.readyState<2 : !media.naturalWidth)return
+  if(media.tagName==='VIDEO' ? media.readyState<2&&!media.still.naturalWidth : !media.naturalWidth)return
   cancelAnimationFrame(lightFrame)
   const duration=calm.matches||(!smooth&&first)?0:first?tween.duration:280
   first=false
@@ -385,7 +414,7 @@ function illuminate(media,smooth){
    paint.globalAlpha=1
    paint.drawImage(previous,0,0)
    paint.globalAlpha=t*t*(3-2*t)
-   paint.drawImage(media,0,0,40,40)
+   paint.drawImage(frameOf(media),0,0,40,40)
    glowContext.globalCompositeOperation='copy'
    glowContext.drawImage(tint,0,0)
    glowContext.globalCompositeOperation='destination-in'
@@ -425,7 +454,7 @@ function carousel(dir,smooth){
   const n=(current+(i?1:-1)+list().length)%list().length
   const id=list()[n]
   b.ariaLabel=copy[lang][i?10:9]+' · '+label(id,n)
-  b.innerHTML='<img draggable="false" alt="" src="media/t'+id+(type==='video'?'.jpg':'.webp')+'">'
+  b.innerHTML='<img draggable="false" alt="" src="media/t'+id+'.webp'+'">'
  })
  const focus=screenBox.firstElementChild
  illuminate(focus,smooth)

@@ -146,3 +146,5 @@
 #viewer:has(.magnified)>.halo{visibility:hidden}
 #viewer .vtop,#caption,#reel{position:relative;z-index:1}
 @media(max-width:620px){#viewer>.halo{height:108dvh;opacity:.48;filter:blur(30px) saturate(1.5)}}
+
+#canvas:fullscreen #screen video{width:100%!important}

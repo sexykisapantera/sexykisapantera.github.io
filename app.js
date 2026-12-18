@@ -65,7 +65,7 @@ function render(){
  grid.replaceChildren()
  list().forEach((id,i)=>{
   const btn=document.createElement('button'),video=type==='video'
-  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" src="media/t'+id+(video?'.jpg':'.webp')+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>0:'+duration[id]+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
+  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" src="media/t'+id+'.webp'+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>0:'+duration[id]+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
   btn.onclick=()=>{openGallery(i)}
   grid.append(btn)
  })
@@ -123,7 +123,7 @@ function profile(t){
  <div class="school"><strong>CUNTU <small>2019 – 2025</small></strong>${t[17]}</div>
  <div class="school"><strong>University Kaino</strong>${t[18]}</div>
  <h3>${t[21]}</h3>
- <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}"><img alt="" src="media/t${[12,13,19][i]}.jpg">${name} ${icon('arrow')}</a>`).join('')}</div>
+ <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}"><img alt="" src="media/s${[12,13,19][i]}.webp">${name} ${icon('arrow')}</a>`).join('')}</div>
  </div>`
 }
 
@@ -141,6 +141,7 @@ function renderBio(){
  })
  $('#history').hidden=!bio
  $('.intro').hidden=$('#gallery').hidden=bio
+ if(!bio)return
  $('#history').innerHTML=profile(t)+'<div class="career">'+companies.map(([name,url,jobs],i)=>
  '<article><a href="https://www.linkedin.com/company/'+url+'/" target="_blank" rel="noopener"><img src="company'+i+'.webp" alt="">'+name+icon('arrow')+'</a>'+
  jobs.map(([role,start,end,n])=>'<section><div class="dates">'+start+' — '+end+(i===0?' · '+t[n-2]:'')+'</div><h3>'+role+'</h3>'+(n?'<p>'+t[n]+'</p>':'')+'</section>').join('')+'</article>').join('')+'</div>'
