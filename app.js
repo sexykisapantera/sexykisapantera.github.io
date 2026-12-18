@@ -66,28 +66,14 @@ function render(){
  list().forEach((id,i)=>{
   const btn=document.createElement('button'),video=type==='video'
   btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" src="media/t'+id+(video?'.jpg':'.webp')+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>0:'+duration[id]+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
-  btn.onclick=()=>{show(i);viewer.showModal()}
+  btn.onclick=()=>{openGallery(i)}
   grid.append(btn)
  })
 }
-function show(index){
- current=(index+list().length)%list().length
- const id=list()[current],title=label(id,current)
- $('#content').innerHTML=type==='video'?'<video src="media/'+id+'.mp4" controls autoplay playsinline></video>':'<img src="media/'+id+'.webp" alt="'+title+'">'
- $('#caption').textContent=title+'   ·   '+(current+1)+' / '+list().length
- $('#prev').hidden=$('#next').hidden=list().length<2
-}
-
 $('#theme').onclick=()=>{light=!light;pref('theme',light?'light':'dark');theme()}
 $('#contact').onclick=()=>info.showModal()
 $('#prev').onclick=()=>show(current-1)
 $('#next').onclick=()=>show(current+1)
-viewer.onclose=()=>$('#content').replaceChildren()
-viewer.onkeydown=e=>{
- if(e.target.tagName==='VIDEO'||list().length<2)return
- if(e.key==='ArrowLeft')show(current-1)
- if(e.key==='ArrowRight')show(current+1)
-}
 all('dialog').forEach(d=>{
  d.querySelector('.close').onclick=()=>d.close()
  d.onclick=e=>{if(e.target===d)d.close()}
@@ -197,6 +183,7 @@ addEventListener('pointermove',e=>{
 document.documentElement.addEventListener('pointerleave',resetPointer)
 window.addEventListener('blur',resetPointer)
 render()
+
 
 
 

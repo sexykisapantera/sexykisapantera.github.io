@@ -7,8 +7,8 @@
 <meta name="description" content="Motion design portfolio of Illia Kukharishin. Video ads, PWA designs and static creatives for iGaming, health and social media.">
 <link rel="icon" href="white.png">
 <link rel="stylesheet" href="style.css">
-<script defer src="app.js"></script>
-</head>
+<script defer src="app.js?v=2"></script>
+<link rel="stylesheet" href="viewer.css?v=2"><script defer src="viewer.js?v=2"></script></head>
 <body>
 <header><div class="wrap">
 <a class="brand" href="#portfolio"><img src="white.png" width="43" height="36" alt="SEXYKISAPANTERA"><span>Illia Kukharishin</span></a>
@@ -36,5 +36,29 @@
 <a href="https://t.me/sexykisapantera" target="_blank" rel="noopener">Telegram<i data-icon="arrow"></i></a>
 <a href="https://www.linkedin.com/in/illia-kukharishin-b5b958313/" target="_blank" rel="noopener">LinkedIn<i data-icon="arrow"></i></a>
 </dialog>
-<dialog id="viewer" aria-labelledby="caption"><button class="close" data-icon="close"></button><button id="prev" data-icon="left"></button><figure><div id="content"></div><figcaption id="caption"></figcaption></figure><button id="next" data-icon="right"></button></dialog>
+<dialog id="viewer" aria-labelledby="caption">
+ <div class="vtop">
+  <img src="white.png" alt="SEXYKISAPANTERA">
+  <span id="category"></span>
+  <div id="switcher"></div>
+  <button id="zoom"></button>
+  <button class="close" data-icon="close"></button>
+ </div>
+ <div id="stage">
+  <button id="prev" data-icon="left"></button>
+  <div id="canvas"><div id="screen"></div>
+   <div id="transport">
+    <button id="toggle"></button>
+    <span id="elapsed"></span><input id="seek" type="range" min="0" max="100" step=".01" value="0"><span id="total"></span>
+    <button id="sound"></button><input id="level" type="range" min="0" max="1" step=".01" value="1">
+    <div id="speedBox"><button id="rate" aria-controls="rates" aria-expanded="false">1×</button><div id="rates" hidden role="group" aria-labelledby="rate"></div></div><button id="full"></button>
+   </div>
+  </div>
+  <button id="next" data-icon="right"></button>
+ </div>
+ <div id="caption" aria-live="polite"></div>
+ <div id="reel"></div>
+</dialog>
 <div class="pointer" aria-hidden="true"><svg viewBox="0 0 24 26"><path d="M2 3.6C2 2.1 3.4 1.6 4.5 2.6L18.1 15.2C19.2 16.2 18.7 17.5 17.2 17.7C14.1 18 12.3 19.6 11.8 22.5C11.5 24 10.2 24.2 9.4 23C8 20.9 6.1 20.2 3.8 20.6C2.7 20.8 2 20.2 2 19.1Z" fill="currentColor"/></svg></div></body></html>
+
+
