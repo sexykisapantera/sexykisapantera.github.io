@@ -211,3 +211,4 @@ main.wrap{overflow:clip;overflow-clip-margin:4vw}.art{pointer-events:none}@media
  #history h2{font-size:clamp(23px,6.6vw,35px)}
 }
 
+button,a{-webkit-tap-highlight-color:transparent}

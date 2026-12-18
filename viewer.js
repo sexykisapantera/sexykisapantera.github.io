@@ -82,11 +82,34 @@ function stop(){
  }
  screenBox.replaceChildren()
 }
+function imageURL(id){
+ return 'media/'+(phoneView.matches?'m':'')+id+'.webp'
+}
+function upgradeImage(){
+ const img=screenBox.querySelector('img')
+ if(!img||!img.dataset.full||img.src===img.dataset.full)return
+ const full=new Image()
+ full.src=img.dataset.full
+ full.decode().then(()=>{
+  if(!zoomed||screenBox.firstElementChild!==img)return
+  const x=(screenBox.scrollLeft+screenBox.clientWidth/2)/screenBox.scrollWidth
+  const y=(screenBox.scrollTop+screenBox.clientHeight/2)/screenBox.scrollHeight
+  full.alt=img.alt
+  full.onclick=img.onclick
+  measure.unobserve(img)
+  img.replaceWith(full)
+  measure.observe(full)
+  illuminate(full,false)
+  screenBox.scrollLeft=screenBox.scrollWidth*x-screenBox.clientWidth/2
+  screenBox.scrollTop=screenBox.scrollHeight*y-screenBox.clientHeight/2
+ }).catch(()=>{})
+}
 function zoom(on){
  zoomed=on;stageBox.classList.toggle("magnified",on)
  screenBox.classList.toggle('enlarged',on)
  ui('#zoom',on?10:9,on?'minus':'plus')
  if(on){
+  upgradeImage()
   screenBox.scrollLeft=(screenBox.scrollWidth-screenBox.clientWidth)/2
   screenBox.scrollTop=(screenBox.scrollHeight-screenBox.clientHeight)/2
  }
@@ -100,7 +123,7 @@ function warmNeighbours(){
   const id=list()[(current+step+list().length)%list().length]
   const image=new Image()
   image.fetchPriority='low'
-  image.src='media/'+(type==='video'?'f':'')+id+'.webp'
+  image.src=type==='video'?'media/f'+id+'.webp':imageURL(id)
   return image
  })
 }
@@ -147,7 +170,14 @@ function show(index,initial=false){
   media.poster=media.still.src='media/f'+id+'.webp'
   media.preload='auto'
   media.src='media/'+id+'.mp4'
- }else media.src='media/'+id+'.webp'
+ }else{
+  media.fetchPriority='high'
+  media.src=imageURL(id)
+  if(phoneView.matches){
+   media.dataset.full='media/'+id+'.webp'
+   media.onerror=()=>{media.onerror=null;media.src=media.dataset.full}
+  }
+ }
  if(!screenBox.firstElementChild){
 
   present()
@@ -157,7 +187,13 @@ function show(index,initial=false){
   if(isMovie){
    media.onloadeddata=()=>{media.onloadeddata=null;present()}
    media.still.decode().then(present,()=>{})
-  }else media.decode().then(present,()=>{if(media.naturalWidth)present()})
+   }else media.decode().then(present,()=>{
+    if(media.naturalWidth)return present()
+    if(pending===media&&media.dataset.full){
+     media.src=media.dataset.full
+     media.decode().then(present,()=>media.onerror?.())
+    }
+   })
  }
 }
 function capture(el){
@@ -454,7 +490,7 @@ function carousel(dir,smooth){
   const n=(current+(i?1:-1)+list().length)%list().length
   const id=list()[n]
   b.ariaLabel=copy[lang][i?10:9]+' · '+label(id,n)
-  b.innerHTML='<img draggable="false" alt="" src="media/t'+id+'.webp'+'">'
+  b.innerHTML='<img draggable="false" alt="" src="'+(phoneView.matches?'media/s'+id+'.webp':tileURL(id,type))+'">'
  })
  const focus=screenBox.firstElementChild
  illuminate(focus,smooth)

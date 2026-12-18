@@ -27,10 +27,14 @@ const names=['Sweet Bonanza','3D Slots','Book of Ra','Chicken Eraser','Christmas
 const duration=[22,37,21,33,25,30,19,21,20,15,24,23,15,24,22,15,34,34,33,10]
 function pref(k,v){try{if(v)return localStorage.setItem(k,v);return localStorage.getItem(k)}catch{}}
 let lang=pref('lang')||'en',light=pref('theme')==='light',group='Gambling',type='video',current=0
+const phoneView=matchMedia('(max-width: 760px), (max-height: 540px) and (pointer:coarse)')
+function tileURL(id,kind){
+ return 'media/'+(phoneView.matches&&kind!=='pwa'?'c':'t')+id+'.webp'
+}
 const viewer=$('#viewer'),info=$('#info'),grid=$('#grid')
 function theme(){
  document.documentElement.classList.toggle('light',light)
- $('.brand img').src=$('link[rel=icon]').href=light?'black.png':'white.png'
+ $('.brand img').src=$('link[rel=icon]').href=light?'black-small.webp':'white-small.webp'
  $('#theme').innerHTML=icon(light?'moon':'sun')
  $('#theme').ariaLabel=copy[lang][light?7:6]
 }
@@ -65,7 +69,7 @@ function render(){
  grid.replaceChildren()
  list().forEach((id,i)=>{
   const btn=document.createElement('button'),video=type==='video'
-  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" src="media/t'+id+'.webp'+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>0:'+duration[id]+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
+  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" decoding="async" src="'+tileURL(id,type)+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>0:'+duration[id]+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
   btn.onclick=()=>{openGallery(i)}
   grid.append(btn)
  })
@@ -188,3 +192,7 @@ render()
 
 
 
+
+phoneView.addEventListener('change',()=>{
+ grid.querySelectorAll('.poster img').forEach((img,i)=>img.src=tileURL(list()[i],type))
+})
