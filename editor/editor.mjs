@@ -1,0 +1,114 @@
+import http from 'node:http'
+import fs from 'node:fs'
+import {execFileSync as exec} from 'node:child_process'
+import {randomUUID} from 'node:crypto'
+import catalog from '../catalog.js'
+import {fileURLToPath} from 'node:url'
+import os from 'node:os'
+const page=fs.readFileSync(new URL('page.txt',import.meta.url),'utf8')
+process.chdir(fileURLToPath(new URL('../',import.meta.url)))
+const cloud=process.env.CODESPACE_NAME
+const origin=cloud?'https://'+cloud+'-4174.'+process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'http://127.0.0.1:4175'
+const token=randomUUID()
+const site='https://sexykisapantera.github.io/'
+function entries(){
+ const rows=[]
+ for(const [group,types] of Object.entries(catalog.baseGroups))
+  for(const [kind,ids] of Object.entries(types))
+   ids.forEach((id,i)=>rows.push({group,kind,id,title:catalog.names[id]||kind+' '+(i+1)}))
+ for(const item of works()){
+  if(item.removed){const i=rows.findIndex(x=>x.id===item.id);if(i>=0)rows.splice(i,1)}
+  else rows.unshift(item)
+ }
+ return rows
+}
+const run=(bin,...args)=>exec(bin,args,{encoding:'utf8',timeout:300000,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}}).trim()
+const git=(...a)=>run('git',...a)
+const push=()=>cloud?git('push','origin','main'):git('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push','origin','main')
+const prefix='const portfolioWorks = '
+const works=()=>JSON.parse(fs.readFileSync('works.js','utf8').slice(prefix.length))
+function prepare(input,dir,item){
+ const {kind,id}=item
+ const path=(p='',ext='webp')=>dir+'/'+p+id+'.'+ext
+ const ff=(src,...args)=>run('ffmpeg','-v','error','-y','-protocol_whitelist','file','-i',src,...args)
+ const probe=src=>JSON.parse(run('ffprobe','-v','error','-protocol_whitelist','file','-select_streams','v:0','-show_entries','stream=width,height:format=duration','-of','json',src))
+ const meta=probe(input)
+ if(!meta.streams[0]|| (kind==='video')!==!!Number(meta.format.duration))throw Error('Проверь формат файла и тип работы')
+ const video=kind==='video'
+ if(video){
+  const movie=path('','mp4')
+  ff(input,'-map','0:v:0','-map','0:a?','-vf','scale=min(1920\\,iw):min(1920\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-pix_fmt','yuv420p','-crf','22','-c:a','aac','-movflags','+faststart',movie)
+  if(fs.statSync(movie).size>99000000)throw Error('Видео после сжатия больше 99 МБ')
+  input=movie
+  item.seconds=Math.round(+meta.format.duration)
+ }
+ const png=dir+'/frame.png'
+ for(const p of video?['f','t','c','s']:['','m','t','c','s']){
+  const n=({'':2400,m:1280,t:800,c:400,s:200,f:1440})[p]
+  const filter=p==='c'?'scale=400:400:force_original_aspect_ratio=increase,crop=400:400':
+   'scale=min('+n+'\\,iw):min('+n+'\\,ih):force_original_aspect_ratio=decrease'
+  ff(input,'-frames:v','1','-vf',filter,png)
+  run('cwebp','-quiet','-q',p? '85':'93',png,'-o',path(p))
+ }
+ Object.assign(item,probe(video?input:path()).streams[0])
+ return fs.readdirSync(dir).filter(f=>/\.(webp|mp4)$/.test(f))
+}
+if(cloud&&run('gh','api','user','--jq','.login').toLowerCase()!=='sexykisapantera')throw Error('Нужен аккаунт владельца')
+let busy=false
+http.createServer(async(req,res)=>{
+ res.setHeader('Cache-Control','no-store')
+ res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; default-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: https://sexykisapantera.github.io")
+ res.setHeader('Content-Type','text/plain; charset=utf-8')
+ if(!cloud&&req.headers.host!==origin.slice(7)){res.writeHead(403);return res.end()}
+ if(req.method==='GET'&&req.url==='/'){
+  res.setHeader('Content-Type','text/html; charset=utf-8')
+  return res.end(page.replace('TOKEN',token))
+ }
+ if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-editor']!==token||busy){res.writeHead(403);return res.end('Обнови страницу')}
+ busy=true
+ let dir
+ try{
+  if(git('branch','--show-current')!=='main'||git('status','--porcelain','--untracked-files=no'))throw Error('В проекте есть изменения. Проверь Git.')
+  if(req.url==='/status'){
+   const live=await fetch(site+'works.js?v='+Date.now(),{signal:AbortSignal.timeout(9000)})
+   return res.end(live.ok&&(await live.text()).trim()===fs.readFileSync('works.js','utf8').trim()?'live':'pending')
+  }
+  if(req.url!=='/retry'){
+   git('pull','--ff-only','origin','main')
+   if(git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Предыдущая отправка не завершена. Повтори отправку.')
+  }
+  if(req.url==='/list')return res.end(JSON.stringify(entries()))
+  if(req.url==='/remove'){
+   const id=Number(req.headers['x-id'])
+   const item=entries().find(x=>x.id===id)
+   if(!item)throw Error('Работа уже удалена')
+   const {group,kind}=item
+   const list=works().filter(x=>x.id!==id)
+   if(id<1000)list.push({id,group,kind,removed:true})
+   fs.writeFileSync('works.js',prefix+JSON.stringify(list,null,2)+'\n')
+   git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio remove '+id,'--','works.js')
+   push()
+  }else if(req.url==='/retry'){
+   if(!/^Portfolio (upload|remove) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
+   push()
+  }else{
+   if(req.url!=='/publish'||git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Проверь предыдущую публикацию')
+   if(+req.headers['content-length']>300000000)throw Error('Лимит 300 МБ')
+   const form=await new Request(origin,{method:'POST',body:req,headers:req.headers,duplex:'half'}).formData()
+   const [group,kind,title]=['group','kind','title'].map(k=>String(form.get(k)||'').trim())
+   if(!['Gambling','Health','SMM'].includes(group)||!['video','image','pwa'].includes(kind)||kind==='pwa'&&group!=='Gambling'||/[<>&]/.test(title)||title.length>80)throw Error('Проверь раздел и название')
+   const list=works(),id=Date.now(),item={group,kind,title,id}
+   dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
+   fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))
+   const files=prepare(dir+'/input',dir,item)
+   for(const file of files)fs.copyFileSync(dir+'/'+file,'media/'+file,fs.constants.COPYFILE_EXCL)
+   fs.writeFileSync('works.js',prefix+JSON.stringify([...list,item],null,2)+'\n')
+   const paths=['works.js',...files.map(f=>'media/'+f)]
+   git('add','--',...paths)
+   git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio upload '+id,'--',...paths)
+   push()
+  }
+  res.end('Отправлено на GitHub. Сайт обновится после сборки Pages.')
+ }catch(e){res.statusCode=400;res.end(e.message.startsWith('Command failed')?'Ошибка обработки или Git. Посмотри окно терминала. Если не прошла отправка, нажми «Повторить отправку».':e.message)}
+ finally{busy=false;if(dir)fs.rmSync(dir,{recursive:true,force:true})}
+}).listen(cloud?4174:4175,'127.0.0.1',()=>console.log(origin))

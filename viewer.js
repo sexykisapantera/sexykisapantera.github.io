@@ -409,7 +409,7 @@ stageBox.ontouchend=e=>{
 }
 function startDemo(){if(['#player','#photos'].includes(location.hash)){
  type=location.hash==='#player'?'video':'image'
- render();muted=true;openGallery(type==='video'?1:0)
+ render();muted=true;if(list().length)openGallery(type==='video'?1:0)
 }
 
 }

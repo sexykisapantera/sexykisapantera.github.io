@@ -1,0 +1,9 @@
+{
+ "name": "Portfolio Editor",
+ "image": "mcr.microsoft.com/devcontainers/javascript-node:22-bookworm",
+ "features": {"ghcr.io/devcontainers/features/github-cli:1": {}},
+ "onCreateCommand": "sudo apt-get update && sudo apt-get install -y ffmpeg webp",
+ "postStartCommand": "bash editor/start.sh",
+ "forwardPorts": [4174],
+ "portsAttributes": {"4174":{"label":"Portfolio Editor","onAutoForward":"openBrowser","protocol":"http","visibility":"private"}}
+}

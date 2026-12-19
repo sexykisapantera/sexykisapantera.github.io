@@ -17,17 +17,15 @@ const copy={
  uk:['Моушн-дизайнер','для реклами','Відеореклама, дизайн PWA та статичні креативи.','Зв’язатися','Відео','Зображення','Світла тема','Темна тема','Закрити','Назад','Далі'],
  ru:['Моушн-дизайнер','для рекламы','Видеореклама, дизайн PWA и статичные креативы.','Связаться','Видео','Изображения','Светлая тема','Тёмная тема','Закрыть','Назад','Далее']
 }
-const seq=(from,n)=>Array.from({length:n},(_,i)=>from+i)
-const groups={
- Gambling:{video:[1,12,2,3,0,6,4,11,10,7,5],pwa:[34,37,36,35,38,39,40,41],image:[25,23,31,27,22,24,26,29,30,32,33,28,20,21]},
- Health:{video:seq(13,6),image:seq(42,9)},
- SMM:{video:[19],image:seq(52,7)}
-}
-const names=['Sweet Bonanza','3D Slots','Book of Ra','Chicken Eraser','Christmas Chicken','Christmas Plinko','Coin Volcano','Jerry Run',null,null,'Plinko Retrowave','Roulette','Sweet Bonanza Wheel','Chaos Inside','On the Outside','Intelligence Types','Social Anxiety','Mindset','Brain Puzzle','SEXYKISAPANTERA']
+const groups=structuredClone(baseGroups)
 const duration=[22,37,21,33,25,30,19,21,20,15,24,23,15,24,22,15,34,34,33,10]
 const uploads=new Map()
 for(const item of portfolioWorks){
  const {id,group,kind,title,seconds}=item
+ if(item.removed){
+  groups[group][kind]=groups[group][kind].filter(n=>n!==id)
+  continue
+ }
  uploads.set(id,item)
  groups[group][kind].unshift(id)
  names[id]=title
@@ -35,6 +33,10 @@ for(const item of portfolioWorks){
 }
 function pref(k,v){try{if(v)return localStorage.setItem(k,v);return localStorage.getItem(k)}catch{}}
 let lang=pref('lang')||'en',light=pref('theme')==='light',group='Gambling',type='video',current=0
+const destination=new URLSearchParams(location.search)
+if(Object.hasOwn(groups,destination.get('group'))&&Object.hasOwn(groups[destination.get('group')],destination.get('kind'))){
+ group=destination.get('group');type=destination.get('kind')
+}
 const phoneView=matchMedia('(max-width: 760px), (max-height: 540px) and (pointer:coarse)')
 function tileURL(id,kind){
  return 'media/'+(phoneView.matches&&kind!=='pwa'?'c':'t')+id+'.webp'
@@ -124,6 +126,11 @@ const bios={
  'В портфолио есть демонстрации игр, реклама приложений о здоровье, макеты PWA и посты для соцсетей. Повторяющиеся задачи автоматизирую с помощью скриптов и плагинов.',
  'Инструменты и навыки','Дизайн и анимация','Монтаж и звук','ИИ для изображений и видео','Автоматизация','Образование','Магистр менеджмента','Введение в моушн-дизайн','Написание скриптов','Автоматизация процессов','Мои работы']
 }
+function sample(name,i){
+ const ids=groups[name].video
+ const id=ids.includes([12,13,19][i])?[12,13,19][i]:ids[0]??groups[name].image[0]??groups[name].pwa?.[0]
+ return id===undefined?'':'<img alt="" src="media/s'+id+'.webp">'
+}
 function profile(t){
  const sets=[
   ['After Effects','Photoshop','Figma'],
@@ -139,7 +146,7 @@ function profile(t){
  <div class="school"><strong>CUNTU <small>2019 – 2025</small></strong>${t[17]}</div>
  <div class="school"><strong>University Kaino</strong>${t[18]}</div>
  <h3>${t[21]}</h3>
- <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}"><img alt="" src="media/s${[12,13,19][i]}.webp">${name} ${icon('arrow')}</a>`).join('')}</div>
+ <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}">${sample(name,i)}${name} ${icon('arrow')}</a>`).join('')}</div>
  </div>`
 }
 
@@ -166,7 +173,7 @@ $('#history').addEventListener('click',e=>{
  const link=e.target.closest('[data-group]')
  if(!link||e.ctrlKey||e.metaKey||e.shiftKey)return
  e.preventDefault();location.hash='portfolio';group=link.dataset.group
- type='video'
+ type=Object.keys(groups[group]).find(k=>groups[group][k].length)||'video'
  render()
 })
 addEventListener('hashchange',()=>{renderBio();scrollTo(0,0)})

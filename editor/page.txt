@@ -1,0 +1,77 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Портфолио · Загрузка</title>
+<style>
+*{box-sizing:border-box}body{background:#100d10;color:#fcf7fa;font:16px system-ui;margin:6vh auto;width:min(92%,690px)}header,section{display:flex;gap:14px;align-items:center}header{justify-content:space-between}a,small{color:#eea2ad}h1{letter-spacing:-1.5px;font-size:36px}form{padding:24px;background:#1c171b;border:1px solid #463138;border-radius:20px}label{display:block;flex:1;margin:10px 0;color:#d4c6cb}input,select,button{width:100%;margin:8px 0;padding:13px;background:#110e11;color:white;border:1px solid #52434a;border-radius:10px;font:inherit}button{cursor:pointer;background:#a51a35;border:0;font-weight:600}button:disabled{opacity:.5}#retry{background:none;color:#e5acb8;font-size:14px}img,video{max-width:100%;max-height:35vh;display:block;margin:auto}output{display:block;margin-top:12px}small{letter-spacing:2px}
+</style>
+<header><small>ILLIA / PORTFOLIO</small><a href="https://sexykisapantera.github.io/" target="_blank" rel="noopener">Открыть сайт ↗</a></header>
+<h1>Новая работа</h1>
+<form><section><label>Раздел<select name="group"><option>Gambling</option><option>Health</option><option>SMM</option></select></label>
+<label>Тип<select name="kind"><option value="image">Фото</option><option value="pwa">PWA</option><option value="video">Видео</option></select></label></section>
+<label>Название<input name="title" maxlength="80" placeholder="Можно оставить пустым"></label>
+<label>Файл до 300 МБ<input name="file" type="file" accept="image/*,video/*" required></label>
+<div id="preview"></div><button>Опубликовать на сайте</button><output aria-live="polite"></output></form>
+<button id="retry" hidden>Повторить отправку</button>
+<h2>Работы на сайте</h2><p>Выбери раздел и тип выше. Удаление убирает работу из портфолио, исходник остаётся в GitHub.</p>
+<div id="library"></div>
+<style>#library article{display:flex;gap:14px;align-items:center;border-top:1px solid #463138;padding:12px 0}article img{width:72px;height:72px;object-fit:cover;border-radius:9px;margin:0}article button{width:auto;background:#39212a;color:#ffb4be;margin-left:auto}article span{overflow-wrap:anywhere}output{color:#ffc4cd}</style>
+<script>
+const form=document.querySelector('form'),{group,kind,file}=form.elements,out=document.querySelector('output')
+group.onchange=()=>{kind.options[1].disabled=group.value!=='Gambling';if(kind.selectedOptions[0].disabled)kind.value='image'}
+let url
+file.onchange=()=>{
+ preview.replaceChildren();if(url)URL.revokeObjectURL(url)
+ const f=file.files[0];if(!f)return
+ const video=f.type.startsWith('video/')
+ if(video)kind.value='video';else if(kind.value==='video')kind.value='image'
+ const el=document.createElement(video?'video':'img');el.controls=true;el.src=url=URL.createObjectURL(f);preview.append(el)
+}
+const library=document.querySelector('#library'),retryButton=document.querySelector('#retry')
+let rows=[],timer
+const site='https://sexykisapantera.github.io/'
+async function api(path,id){
+ const r=await fetch(path,{method:'POST',headers:{'X-Editor':'TOKEN','X-Id':String(id)},body:path==='/publish'?new FormData(form):null})
+ const text=await r.text()
+ if(!r.ok)throw Error(text.slice(0,220))
+ return text
+}
+function draw(){
+ library.replaceChildren()
+ const visible=rows.filter(x=>x.kind===kind.value&&x.group===group.value)
+ if(!visible.length)library.textContent='В этом разделе пока нет работ.'
+ visible.forEach((item,i)=>{
+  const row=document.createElement('article'),img=new Image(),label=document.createElement('span'),btn=document.createElement('button')
+  img.src=site+'media/s'+item.id+'.webp'
+  label.textContent=item.title||item.group+' · '+(i+1)
+  btn.textContent='Удалить'
+  btn.onclick=()=>{if(confirm('Убрать из портфолио «'+label.textContent+'»?'))send('/remove',item.id)}
+  row.append(img,label,btn);library.append(row)
+ })
+}
+async function refresh(){rows=JSON.parse(await api('/list'));draw()}
+async function check(n=0){
+ try{if(await api('/status')==='live'){
+  const link=document.createElement('a')
+  link.href=site+'?group='+group.value+'&kind='+kind.value+'&v='+Date.now()+'#portfolio'
+  link.target='_blank';link.rel='noopener';link.textContent='Открыть раздел ↗'
+  out.replaceChildren('Сайт обновлён. ',link);return
+ }}catch{}
+ if(n<25)timer=setTimeout(()=>check(n+1),6000)
+ else out.textContent='Отправлено. Обновление Pages пока не подтверждено.'
+}
+async function send(path,id){
+ clearTimeout(timer)
+ const controls=[...document.querySelectorAll('button')]
+ controls.forEach(b=>b.disabled=true)
+ out.scrollIntoView({block:'center'});out.textContent='Отправляю изменения…'
+ try{
+  out.textContent=await api(path,id);retryButton.hidden=true
+  if(path==='/publish'){file.value='';form.elements.title.value='';file.onchange()}
+  await refresh();timer=setTimeout(()=>check(),6000)
+ }catch(e){out.textContent=e.message;retryButton.hidden=false}
+ finally{controls.forEach(b=>b.disabled=false)}
+}
+form.onchange=draw
+form.onsubmit=e=>{e.preventDefault();send('/publish')}
+retryButton.onclick=()=>send('/retry')
+refresh().catch(e=>{out.textContent=e.message;retryButton.hidden=false})
+</script></html>
