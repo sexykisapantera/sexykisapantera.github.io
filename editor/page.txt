@@ -1,30 +1,43 @@
 <!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Портфолио · Загрузка</title>
 <style>
-*{box-sizing:border-box}body{background:#100d10;color:#fcf7fa;font:16px system-ui;margin:6vh auto;width:min(92%,690px)}header,section{display:flex;gap:14px;align-items:center}header{justify-content:space-between}a,small{color:#eea2ad}h1{letter-spacing:-1.5px;font-size:36px}form{padding:24px;background:#1c171b;border:1px solid #463138;border-radius:20px}label{display:block;flex:1;margin:10px 0;color:#d4c6cb}input,select,button{width:100%;margin:8px 0;padding:13px;background:#110e11;color:white;border:1px solid #52434a;border-radius:10px;font:inherit}button{cursor:pointer;background:#a51a35;border:0;font-weight:600}button:disabled{opacity:.5}#retry{background:none;color:#e5acb8;font-size:14px}img,video{max-width:100%;max-height:35vh;display:block;margin:auto}output{display:block;margin-top:12px}small{letter-spacing:2px}
+*{box-sizing:border-box}body{background:#100d10;color:#fcf7fa;font:16px system-ui;margin:6vh auto;width:min(88%,1280px)}header,section{display:flex;gap:14px;align-items:center}header{justify-content:space-between}a,small{color:#eea2ad}h1{letter-spacing:-1.5px;font-size:36px}form{padding:24px;background:#1c171b;border:1px solid #463138;border-radius:20px}label{display:block;flex:1;margin:10px 0;color:#d4c6cb}input,select,button{width:100%;margin:8px 0;padding:13px;background:#110e11;color:white;border:1px solid #52434a;border-radius:10px;font:inherit}button{cursor:pointer;background:#a51a35;border:0;font-weight:600}button:disabled{opacity:.5}#retry{background:none;color:#e5acb8;font-size:14px}img,video{max-width:100%;max-height:35vh;display:block;margin:auto}output{display:block;margin-top:12px}small{letter-spacing:2px}
 </style>
 <header><small>ILLIA / PORTFOLIO</small><a href="https://sexykisapantera.github.io/" target="_blank" rel="noopener">Открыть сайт ↗</a></header>
-<h1>Новая работа</h1>
+<h1>Работы на сайте</h1>
 <form><section><label>Раздел<select name="group"><option>Gambling</option><option>Health</option><option>SMM</option></select></label>
 <label>Тип<select name="kind"><option value="image">Фото</option><option value="pwa">PWA</option><option value="video">Видео</option></select></label></section>
-<label>Название<input name="title" maxlength="80" placeholder="Можно оставить пустым"></label>
+<details><summary>＋ Добавить работу</summary><label>Название<input name="title" maxlength="80" placeholder="Можно оставить пустым"></label>
 <label>Файл до 300 МБ<input name="file" type="file" accept="image/*,video/*" required></label>
-<div id="preview"></div><button>Опубликовать на сайте</button><output aria-live="polite"></output></form>
+<div id="preview"></div><button>Опубликовать на сайте</button></details><output aria-live="polite"></output></form>
 <button id="retry" hidden>Повторить отправку</button>
-<h2>Работы на сайте</h2><p>Выбери раздел и тип выше. Удаление убирает работу из портфолио, исходник остаётся в GitHub.</p>
-<p>Перетащи работу за превью или за ⠿. Можно также выделить ⠿ и нажать ↑ или ↓.</p>
+<p>Перетащи карточку на нужное место или выдели ⠿ и используй стрелки клавиатуры.</p>
 <section id="sorting" hidden><button id="saveOrder">Опубликовать порядок</button><button id="undoOrder">Сбросить</button></section>
 <div id="library"></div>
 <style>
-#sorting[hidden]{display:none}#sorting{position:sticky;top:0;z-index:2;background:#100d10;padding:5px}
-#undoOrder{background:#302830;width:auto}
-#library article{cursor:grab;user-select:none}
-#library .grip{background:none;color:#dbcad0;margin:0;padding:5px;cursor:grab;font-size:23px;touch-action:none}
-#library .dragging{opacity:.5;background:#502431}
-#library .above{box-shadow:inset 0 3px #f34a66}
-#library .below{box-shadow:inset 0 -3px #f34a66}
+summary{cursor:pointer;color:#ffafba;font-weight:600;padding:6px 0}
+form{padding:10px 22px 16px}p{color:#c4b8bf;font-size:14px;margin:22px 0}
+#sorting[hidden],output:empty{display:none}
+#sorting{position:sticky;top:0;z-index:3;background:#100d10f5;padding:5px 0;justify-content:flex-end}
+#sorting button{width:auto}#undoOrder{background:#302830}
+#library{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:31px 20px;align-items:start;counter-reset:position}
+#library.pwa{grid-template-columns:repeat(2,minmax(0,1fr))}
+article{position:relative;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;cursor:grab;user-select:none;counter-increment:position}
+article:before,article.video:after{position:absolute;top:12px;left:12px;background:#100d10cf;padding:5px 9px;border-radius:8px;font-size:13px;pointer-events:none}
+article:before{content:counter(position,decimal-leading-zero);font-variant-numeric:tabular-nums}
+article.video:after{content:"▶";left:auto;right:12px}
+article img{grid-column:1/-1;width:100%;aspect-ratio:1;max-height:none;object-fit:cover;border-radius:16px;pointer-events:none;background:#211c20}
+.pwa img{aspect-ratio:auto;object-fit:contain}
+article span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px}
+article button{width:auto;background:transparent;color:#ed9fae;font-size:13px;padding:6px;margin:0}
+article button:hover{background:#39212a}
+article .grip{color:#dbcad0;cursor:grab;font-size:22px;padding:0 4px}
+.dragging{opacity:.4}
+.above img,.below img{outline:3px solid #ff617b;outline-offset:3px}
+.above{box-shadow:-4px 0 #ff617b}.below{box-shadow:4px 0 #ff617b}
+@media(max-width:950px){body{width:92%}#library{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){#library{grid-template-columns:repeat(2,minmax(0,1fr));gap:24px 12px}#library.pwa{grid-template-columns:1fr}article{gap:3px}article button{font-size:12px;padding:4px}form{padding:8px 12px}h1{font-size:28px}}
 </style>
-<style>#library article{display:flex;gap:14px;align-items:center;border-top:1px solid #463138;padding:12px 0}article img{width:72px;height:72px;object-fit:cover;border-radius:9px;margin:0}article button{width:auto;background:#39212a;color:#ffb4be;margin-left:auto}article span{overflow-wrap:anywhere}output{color:#ffc4cd}</style>
 <script>
 const form=document.querySelector('form'),{group,kind,file}=form.elements,out=document.querySelector('output')
 group.onchange=()=>{kind.options[1].disabled=group.value!=='Gambling';if(kind.selectedOptions[0].disabled)kind.value='image'}
@@ -62,24 +75,29 @@ async function api(path,id){
  return text
 }
 function draw(){
+ library.className=kind.value
  library.replaceChildren()
  const visible=rows.filter(x=>x.kind===kind.value&&x.group===group.value)
  before=visible.map(x=>x.id)
  if(!visible.length)library.textContent='В этом разделе пока нет работ.'
  visible.forEach((item,i)=>{
   const row=document.createElement('article'),img=new Image(),label=document.createElement('span'),btn=document.createElement('button')
-  img.src=site+'media/s'+item.id+'.webp'
+  img.onerror=()=>{img.onerror=null;img.src=site+'media/s'+item.id+'.webp'}
+  img.src=site+'media/t'+item.id+'.webp'
+  row.className=item.kind
   label.textContent=item.title||item.group+' · '+(i+1)
   btn.textContent='Удалить'
-  btn.onclick=()=>{if(confirm('Убрать из портфолио «'+label.textContent+'»?'))send('/remove',item.id)}
+  btn.onclick=()=>{if(confirm('Убрать из портфолио «'+label.textContent+'»? Исходник останется в GitHub.'))send('/remove',item.id)}
   const grip=document.createElement('button')
   grip.className='grip';grip.textContent='⠿';grip.ariaLabel='Переместить '+label.textContent
   row.dataset.id=item.id;row.draggable=true;img.draggable=false
   grip.onkeydown=e=>{
-   if(saving||!['ArrowUp','ArrowDown'].includes(e.key))return
+   const columns=getComputedStyle(library).gridTemplateColumns.split(' ').length
+   const delta={ArrowUp:-columns,ArrowDown:columns,ArrowLeft:-1,ArrowRight:1}[e.key]
+   if(saving||!delta)return
    e.preventDefault()
-   const down=e.key==='ArrowDown'
-   move(row,down?row.nextElementSibling:row.previousElementSibling,down)
+   const target=library.children[ids().indexOf(item.id)+delta]
+   move(row,target,delta>0)
    grip.focus()
   }
   row.ondragstart=e=>{
@@ -93,7 +111,13 @@ function draw(){
    e.preventDefault();clearMarks()
    if(row!==dragging)row.classList.add(below(e)?'below':'above')
   }
-  row.ondrop=e=>{e.preventDefault();if(dragging)move(dragging,row,below(e))}
+  row.ondrop=e=>{
+   e.preventDefault()
+   if(!dragging)return
+   const source=dragging
+   move(source,row,below())
+   source.classList.remove('dragging');dragging=null;clearMarks()
+  }
   row.ondragend=()=>{row.classList.remove('dragging');dragging=null;clearMarks()}
   row.append(grip,img,label,btn);library.append(row)
  })
