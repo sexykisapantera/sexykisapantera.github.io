@@ -22,6 +22,10 @@ const duration=[22,37,21,33,25,30,19,21,20,15,24,23,15,24,22,15,34,34,33,10]
 const uploads=new Map()
 for(const item of portfolioWorks){
  const {id,group,kind,title,seconds}=item
+ if(item.order){
+  groups[group][kind].sort((a,b)=>item.order.indexOf(a)-item.order.indexOf(b))
+  continue
+ }
  if(item.removed){
   groups[group][kind]=groups[group][kind].filter(n=>n!==id)
   continue

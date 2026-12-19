@@ -12,7 +12,18 @@
 <div id="preview"></div><button>Опубликовать на сайте</button><output aria-live="polite"></output></form>
 <button id="retry" hidden>Повторить отправку</button>
 <h2>Работы на сайте</h2><p>Выбери раздел и тип выше. Удаление убирает работу из портфолио, исходник остаётся в GitHub.</p>
+<p>Перетащи работу за превью или за ⠿. Можно также выделить ⠿ и нажать ↑ или ↓.</p>
+<section id="sorting" hidden><button id="saveOrder">Опубликовать порядок</button><button id="undoOrder">Сбросить</button></section>
 <div id="library"></div>
+<style>
+#sorting[hidden]{display:none}#sorting{position:sticky;top:0;z-index:2;background:#100d10;padding:5px}
+#undoOrder{background:#302830;width:auto}
+#library article{cursor:grab;user-select:none}
+#library .grip{background:none;color:#dbcad0;margin:0;padding:5px;cursor:grab;font-size:23px;touch-action:none}
+#library .dragging{opacity:.5;background:#502431}
+#library .above{box-shadow:inset 0 3px #f34a66}
+#library .below{box-shadow:inset 0 -3px #f34a66}
+</style>
 <style>#library article{display:flex;gap:14px;align-items:center;border-top:1px solid #463138;padding:12px 0}article img{width:72px;height:72px;object-fit:cover;border-radius:9px;margin:0}article button{width:auto;background:#39212a;color:#ffb4be;margin-left:auto}article span{overflow-wrap:anywhere}output{color:#ffc4cd}</style>
 <script>
 const form=document.querySelector('form'),{group,kind,file}=form.elements,out=document.querySelector('output')
@@ -26,10 +37,26 @@ file.onchange=()=>{
  const el=document.createElement(video?'video':'img');el.controls=true;el.src=url=URL.createObjectURL(f);preview.append(el)
 }
 const library=document.querySelector('#library'),retryButton=document.querySelector('#retry')
-let rows=[],timer
+let rows=[],timer,dragging,before=[],saving=false
+const ids=()=>Array.from(library.children,row=>Number(row.dataset.id))
+function dirty(){return ids().join()!==before.join()}
+function sync(){
+ const changed=dirty()
+ sorting.hidden=!changed
+ for(const el of [group,kind,file,form.querySelector('button'),...library.querySelectorAll('button:not(.grip)')])el.disabled=changed||saving
+}
+function clearMarks(){for(const r of library.children)r.classList.remove('above','below')}
+function move(row,target,after){
+ if(!target||row===target)return
+ target[after?'after':'before'](row)
+ sync()
+}
+saveOrder.onclick=()=>send('/order')
+undoOrder.onclick=()=>{draw();sync()}
+window.onbeforeunload=e=>{if(dirty()){e.preventDefault();e.returnValue=''}}
 const site='https://sexykisapantera.github.io/'
 async function api(path,id){
- const r=await fetch(path,{method:'POST',headers:{'X-Editor':'TOKEN','X-Id':String(id)},body:path==='/publish'?new FormData(form):null})
+ const r=await fetch(path,{method:'POST',headers:{'X-Editor':'TOKEN','X-Id':String(id)},body:path==='/publish'?new FormData(form):path==='/order'?JSON.stringify({group:group.value,kind:kind.value,before,order:ids()}):null})
  const text=await r.text()
  if(!r.ok)throw Error(text.slice(0,220))
  return text
@@ -37,6 +64,7 @@ async function api(path,id){
 function draw(){
  library.replaceChildren()
  const visible=rows.filter(x=>x.kind===kind.value&&x.group===group.value)
+ before=visible.map(x=>x.id)
  if(!visible.length)library.textContent='В этом разделе пока нет работ.'
  visible.forEach((item,i)=>{
   const row=document.createElement('article'),img=new Image(),label=document.createElement('span'),btn=document.createElement('button')
@@ -44,7 +72,30 @@ function draw(){
   label.textContent=item.title||item.group+' · '+(i+1)
   btn.textContent='Удалить'
   btn.onclick=()=>{if(confirm('Убрать из портфолио «'+label.textContent+'»?'))send('/remove',item.id)}
-  row.append(img,label,btn);library.append(row)
+  const grip=document.createElement('button')
+  grip.className='grip';grip.textContent='⠿';grip.ariaLabel='Переместить '+label.textContent
+  row.dataset.id=item.id;row.draggable=true;img.draggable=false
+  grip.onkeydown=e=>{
+   if(saving||!['ArrowUp','ArrowDown'].includes(e.key))return
+   e.preventDefault()
+   const down=e.key==='ArrowDown'
+   move(row,down?row.nextElementSibling:row.previousElementSibling,down)
+   grip.focus()
+  }
+  row.ondragstart=e=>{
+   if(saving||e.target===btn)return e.preventDefault()
+   dragging=row;e.dataTransfer.setData('text/plain',String(item.id));e.dataTransfer.effectAllowed='move'
+   row.classList.add('dragging')
+  }
+  const below=()=>!!(dragging.compareDocumentPosition(row)&Node.DOCUMENT_POSITION_FOLLOWING)
+  row.ondragover=e=>{
+   if(!dragging)return
+   e.preventDefault();clearMarks()
+   if(row!==dragging)row.classList.add(below(e)?'below':'above')
+  }
+  row.ondrop=e=>{e.preventDefault();if(dragging)move(dragging,row,below(e))}
+  row.ondragend=()=>{row.classList.remove('dragging');dragging=null;clearMarks()}
+  row.append(grip,img,label,btn);library.append(row)
  })
 }
 async function refresh(){rows=JSON.parse(await api('/list'));draw()}
@@ -59,7 +110,7 @@ async function check(n=0){
  else out.textContent='Отправлено. Обновление Pages пока не подтверждено.'
 }
 async function send(path,id){
- clearTimeout(timer)
+ saving=true;clearTimeout(timer)
  const controls=[...document.querySelectorAll('button')]
  controls.forEach(b=>b.disabled=true)
  out.scrollIntoView({block:'center'});out.textContent='Отправляю изменения…'
@@ -68,9 +119,9 @@ async function send(path,id){
   if(path==='/publish'){file.value='';form.elements.title.value='';file.onchange()}
   await refresh();timer=setTimeout(()=>check(),6000)
  }catch(e){out.textContent=e.message;retryButton.hidden=false}
- finally{controls.forEach(b=>b.disabled=false)}
+ finally{saving=false;controls.forEach(b=>b.disabled=false);sync()}
 }
-form.onchange=draw
+group.addEventListener("change",draw);kind.onchange=draw;file.addEventListener("change",draw)
 form.onsubmit=e=>{e.preventDefault();send('/publish')}
 retryButton.onclick=()=>send('/retry')
 refresh().catch(e=>{out.textContent=e.message;retryButton.hidden=false})

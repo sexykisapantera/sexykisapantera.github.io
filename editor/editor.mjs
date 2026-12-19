@@ -17,7 +17,10 @@ function entries(){
   for(const [kind,ids] of Object.entries(types))
    ids.forEach((id,i)=>rows.push({group,kind,id,title:catalog.names[id]||kind+' '+(i+1)}))
  for(const item of works()){
-  if(item.removed){const i=rows.findIndex(x=>x.id===item.id);if(i>=0)rows.splice(i,1)}
+  if(item.order){
+   const rank=id=>item.order.indexOf(id)
+   rows.sort((a,b)=>rank(a.id)-rank(b.id))
+  }else if(item.removed){const i=rows.findIndex(x=>x.id===item.id);if(i>=0)rows.splice(i,1)}
   else rows.unshift(item)
  }
  return rows
@@ -81,7 +84,22 @@ http.createServer(async(req,res)=>{
    if(git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Предыдущая отправка не завершена. Повтори отправку.')
   }
   if(req.url==='/list')return res.end(JSON.stringify(entries()))
-  if(req.url==='/remove'){
+  if(req.url==='/order'){
+   let body=''
+   for await(const chunk of req){body+=chunk;if(body.length>100000)throw Error('Слишком большой список')}
+   const {group,kind,before,order}=JSON.parse(body)
+   const matches=x=>x.group===group&&x.kind===kind
+   const current=entries().filter(matches).map(x=>x.id)
+   if(!current.length||JSON.stringify(current)!==JSON.stringify(before))
+    throw Error('Каталог изменился на другом устройстве. Обнови страницу и повтори.')
+   if(!Array.isArray(order)||order.length!==current.length||new Set(order).size!==current.length||!order.every(id=>current.includes(id)))
+    throw Error('Некорректный порядок')
+   const list=works().filter(x=>!x.order||!matches(x))
+   list.push({group,kind,order})
+   fs.writeFileSync('works.js',prefix+JSON.stringify(list,null,2)+'\n')
+   git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio order '+group+' '+kind,'--','works.js')
+   push()
+  }else if(req.url==='/remove'){
    const id=Number(req.headers['x-id'])
    const item=entries().find(x=>x.id===id)
    if(!item)throw Error('Работа уже удалена')
@@ -92,7 +110,7 @@ http.createServer(async(req,res)=>{
    git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio remove '+id,'--','works.js')
    push()
   }else if(req.url==='/retry'){
-   if(!/^Portfolio (upload|remove) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
+   if(!/^Portfolio (upload|remove|order) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
    push()
   }else{
    if(req.url!=='/publish'||git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Проверь предыдущую публикацию')
