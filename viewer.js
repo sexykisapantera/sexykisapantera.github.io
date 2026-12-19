@@ -21,6 +21,8 @@ function ui(selector,n,k){
  if(k)el.innerHTML=icon(k)
 }
 function openGallery(i){
+ const card=$('#grid').children[i]?.getBoundingClientRect()
+ if(card)viewer.style.setProperty('--origin', (card.left+card.width/2)+'px '+(card.top+card.height/2)+'px')
  viewer.showModal();viewer.tabIndex=-1;viewer.focus()
  ui('#level',4);ui('#seek',5);rateButton.ariaLabel=words[lang][6];ui('#reel',11)
  $('#category').textContent=group
@@ -115,6 +117,7 @@ function zoom(on){
  }
 }
 const dimensions={"0": [864, 692], "1": [864, 864], "10": [808, 1436], "11": [864, 864], "12": [864, 864], "13": [808, 1436], "14": [808, 1436], "15": [808, 1436], "16": [808, 1436], "17": [1440, 810], "18": [1440, 810], "19": [1440, 720], "2": [808, 1010], "3": [864, 864], "4": [808, 1436], "5": [808, 1436], "6": [808, 1436], "7": [808, 1748]}
+for(const item of portfolioWorks)dimensions[item.id]=[item.width,item.height]
 // Cache small first frames, never the neighbouring MP4 files.
 let nearby=[]
 function warmNeighbours(){
@@ -138,7 +141,7 @@ function fitVideo(){
 }
 new ResizeObserver(fitVideo).observe(screenBox)
 document.addEventListener('fullscreenchange',fitVideo)
-let pending=null, moving=null
+let pending=null, moving=null, lastArrow=-Infinity
 const calm=matchMedia('(prefers-reduced-motion:reduce)')
 const tween={duration:560,easing:'cubic-bezier(.34,.02,.2,1)'}
 function cancelLoad(){
@@ -388,6 +391,9 @@ viewer.onkeydown=e=>{
  if(e.key.toLowerCase()==='f'&&player)$('#full').click()
  if(list().length>1&&['ArrowLeft','ArrowRight'].includes(e.key)){
   e.preventDefault()
+  const now=performance.now()
+  if(pending||moving||(e.repeat&&now-lastArrow<330))return
+  lastArrow=now
   show(current+(e.key==='ArrowLeft'?-1:1))
   if(reel.contains(e.target))reel.children[current].focus({preventScroll:true})
  }

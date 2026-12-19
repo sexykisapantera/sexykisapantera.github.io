@@ -19,12 +19,20 @@ const copy={
 }
 const seq=(from,n)=>Array.from({length:n},(_,i)=>from+i)
 const groups={
- Gambling:{video:[1,12,2,3,0,6,4,11,10,7,5],pwa:seq(34,8),image:[25,23,31,27,22,24,26,29,30,32,33,28,20,21]},
- Health:{video:seq(13,6),image:seq(42,10)},
+ Gambling:{video:[1,12,2,3,0,6,4,11,10,7,5],pwa:[34,37,36,35,38,39,40,41],image:[25,23,31,27,22,24,26,29,30,32,33,28,20,21]},
+ Health:{video:seq(13,6),image:seq(42,9)},
  SMM:{video:[19],image:seq(52,7)}
 }
 const names=['Sweet Bonanza','3D Slots','Book of Ra','Chicken Eraser','Christmas Chicken','Christmas Plinko','Coin Volcano','Jerry Run',null,null,'Plinko Retrowave','Roulette','Sweet Bonanza Wheel','Chaos Inside','On the Outside','Intelligence Types','Social Anxiety','Mindset','Brain Puzzle','SEXYKISAPANTERA']
 const duration=[22,37,21,33,25,30,19,21,20,15,24,23,15,24,22,15,34,34,33,10]
+const uploads=new Map()
+for(const item of portfolioWorks){
+ const {id,group,kind,title,seconds}=item
+ uploads.set(id,item)
+ groups[group][kind].unshift(id)
+ names[id]=title
+ duration[id]=seconds
+}
 function pref(k,v){try{if(v)return localStorage.setItem(k,v);return localStorage.getItem(k)}catch{}}
 let lang=pref('lang')||'en',light=pref('theme')==='light',group='Gambling',type='video',current=0
 const phoneView=matchMedia('(max-width: 760px), (max-height: 540px) and (pointer:coarse)')
@@ -69,8 +77,12 @@ function render(){
  grid.replaceChildren()
  list().forEach((id,i)=>{
   const btn=document.createElement('button'),video=type==='video'
-  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" decoding="async" src="'+tileURL(id,type)+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>0:'+duration[id]+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
+  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" decoding="async" src="'+tileURL(id,type)+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>'+Math.floor(duration[id]/60)+':'+String(duration[id]%60).padStart(2,'0')+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
   btn.onclick=()=>{openGallery(i)}
+  if(type==='pwa'&&uploads.has(id)){
+   const {width,height}=uploads.get(id)
+   btn.firstElementChild.style.setProperty('--ratio',String(width/height))
+  }
   grid.append(btn)
  })
 }
@@ -177,16 +189,6 @@ $('.languages').onkeydown=e=>{
   options[index<0?options.findIndex(b=>b.lang===lang):(index+(e.key==='ArrowUp'?2:1))%3].focus()
  }
 }
-const pointer=$('.pointer'),fine=matchMedia('(hover:hover) and (pointer:fine)')
-function resetPointer(){document.body.classList.remove('custom')}
-addEventListener('pointermove',e=>{
- if(!fine.matches||e.pointerType==='touch'||e.target.closest('video,dialog'))return resetPointer()
- pointer.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0)'
- pointer.classList.toggle('hover',!!e.target.closest('a,button'))
- document.body.classList.add('custom')
-})
-document.documentElement.addEventListener('pointerleave',resetPointer)
-window.addEventListener('blur',resetPointer)
 render()
 
 
