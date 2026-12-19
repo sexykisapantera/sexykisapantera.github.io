@@ -64,7 +64,10 @@ http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','text/html; charset=utf-8')
   return res.end(page.replace('TOKEN',token))
  }
- if(req.method!=='POST'||req.headers.origin!==origin||req.headers['x-editor']!==token||busy){res.writeHead(403);return res.end('Обнови страницу')}
+ // Codespaces can rewrite Origin at its reverse proxy. Require browser
+ // same-origin metadata in that case, in addition to the session token.
+ const sameOrigin=req.headers.origin===origin||(cloud&&req.headers['sec-fetch-site']==='same-origin')
+ if(req.method!=='POST'||!sameOrigin||req.headers['x-editor']!==token||busy){res.writeHead(403);return res.end('Обнови страницу')}
  busy=true
  let dir
  try{
