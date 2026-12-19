@@ -45,7 +45,7 @@ header{background:#0b090aeb}.light header{background:#ededeeeb}
 .light .pointer img{filter:brightness(0) invert(15%) sepia(100%) saturate(5800%) hue-rotate(350deg) brightness(.58) drop-shadow(0 0 1px #fff9)}
 @media(hover:none),(pointer:coarse){#cursor-echo,.pointer{display:none!important}}
 @media(max-width:760px){.bar{padding:0 12px 12px}#types{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){.gothic-background{display:none}body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:url(assets/poster.jpg) center/cover no-repeat}.poster:after{transition:none}}
+@media(prefers-reduced-motion:reduce){.gothic-background{display:none}body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:url(assets/poster-v4.jpg) center/cover no-repeat}.poster:after{transition:none}}
 
 /* Keep the corners at the same scale on both axes for each cover ratio. */
 .pwa .poster:after {
@@ -79,28 +79,50 @@ header{background:#0b090aeb}.light header{background:#ededeeeb}
  #caption:before,#caption:after{display:none}
  .intro>div:first-child:after{margin-top:10px;width:122px}
 }
-#viewer{--violet:#ff6372;--surface:#1b1216f5;--edge:#f8c1ca36;--tint:#f1516626;--paper:#100a0e;--secondary:#d4c4c9;background:var(--paper);color:#fff8f9}
-.light #viewer{color-scheme:light;--violet:#b20e29;--paper:#faf7f6;--surface:#fffcfbf5;--edge:#48122236;--secondary:#5b484e;--tint:#ae0a2517;color:#1a1115}
+#viewer{--violet:#ef4557;--surface:#141416df;--edge:#f8c1ca36;--tint:#f1516626;--paper:#100a0e;--secondary:#d4c4c9;background:var(--paper);color:#fff8f9}
+.light #viewer{color-scheme:light;--violet:#b20e29;--paper:#faf7f6;--surface:#ffffffdf;--edge:#48122236;--secondary:#5b484e;--tint:#ae0a2517;color:#1a1115}
 #viewer::backdrop{background:var(--bg)}
 .light #viewer::backdrop{background:#faf7f6}
 .light #viewer>.halo{opacity:.17}
 .light #viewer .vtop img{filter:brightness(0)}
 .light #viewer #stage{--preview-filter:blur(3px) brightness(.95) saturate(.76)}
-#viewer #switcher,#viewer #transport,#viewer #rates{background:var(--surface);border-color:var(--edge);box-shadow:0 6px 24px #21061515}
+/* Gallery controls */
+#viewer #switcher{background:none;border:0;padding:0;gap:0;border-radius:0}
 #viewer #switcher button,#viewer #total,#viewer #caption span{color:var(--secondary)}
-#viewer #switcher button[aria-pressed=true],#viewer #transport #rates button[aria-pressed=true],#viewer #transport #rate[aria-expanded=true],#viewer #switcher button:hover,#viewer #transport #rates button:hover{color:var(--violet);background:var(--tint)}
-#viewer #transport{border-radius:8px 22px;box-shadow:0 8px 25px #2106151a,inset 0 1px var(--tint)}
-#viewer #transport #toggle{background:var(--violet);color:var(--paper);border-radius:45% 12%}
-#viewer #transport input::-webkit-slider-runnable-track{background:linear-gradient(to right,var(--violet) var(--pct),var(--edge) var(--pct))}
-#viewer #transport input::-moz-range-track{background:linear-gradient(to right,var(--violet) var(--pct),var(--edge) var(--pct))}
-#viewer #transport input::-webkit-slider-thumb{background:var(--violet);border-radius:2px;transform:rotate(45deg)}
-#viewer #transport input::-moz-range-thumb{background:var(--violet);border-radius:2px;transform:rotate(45deg)}
-#viewer #reel span{color:white}
-#viewer #reel button[aria-current=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 4px var(--violet)}
-#viewer #stage.carousel:not(.magnified) :is(#prev,#next),#viewer :is(.close,#zoom,#prev,#next):not([hidden]){
- background:var(--surface);border:1px solid var(--edge);border-radius:50% 16%;box-shadow:0 3px 12px #21061518
+#viewer #switcher button{position:relative;font-weight:550}
+#viewer #switcher button:is(:hover,[aria-pressed=true]){background:none;color:inherit}
+#viewer #switcher button[aria-pressed=true]:after{
+ content:"";position:absolute;bottom:0;left:22%;right:22%;height:2px;background:var(--violet);border-radius:2px
 }
-#viewer #stage.carousel:not(.magnified) :is(#prev,#next):hover,#viewer :is(.close,#zoom,#prev,#next):hover{color:var(--violet);border-color:currentColor}
+#viewer #transport,#viewer #rates,
+#viewer #stage.carousel:not(.magnified) :is(#prev,#next),
+#viewer :is(#prev,#next):not([hidden]){
+ background:var(--surface);border:1px solid var(--edge);backdrop-filter:blur(20px);
+ box-shadow:0 6px 22px #09081020;border-radius:100px
+}
+#viewer #rates{border-radius:14px}
+#viewer #transport{width:min(610px,100%);padding-inline:7px 13px}
+#viewer #transport #toggle{background:#f9f8f7;color:#151518;border-radius:50%;width:38px;height:38px}
+.light #viewer #transport #toggle{background:#202024;color:white}
+#viewer #transport #toggle:hover{background:var(--violet);color:white}
+#viewer #transport button{border-radius:50%}
+#viewer #transport #rates button[aria-pressed=true],#viewer #transport #rate[aria-expanded=true],#viewer #transport #rates button:hover{color:var(--violet);background:var(--tint)}
+#viewer #transport input::-webkit-slider-runnable-track{height:3px;background:linear-gradient(to right,var(--violet) var(--pct),var(--edge) var(--pct))}
+#viewer #transport input::-moz-range-track{height:3px;background:linear-gradient(to right,var(--violet) var(--pct),var(--edge) var(--pct))}
+#viewer #transport input::-webkit-slider-thumb{width:10px;height:10px;background:var(--violet);box-shadow:none}
+#viewer #transport input::-moz-range-thumb{width:10px;height:10px;background:var(--violet);border:none;border-radius:50%}
+#viewer #reel span{color:white}
+#viewer #reel button[aria-current=true]{box-shadow:0 0 0 2px var(--paper),0 0 0 3.5px var(--violet)}
+#viewer :is(.close,#zoom):not([hidden]){background:none;border:none}
+#viewer :is(.close,#zoom):hover{background:var(--edge)}
+#viewer #stage.carousel:not(.magnified) :is(#prev,#next):hover,
+#viewer #stage :is(#prev,#next):hover{background:var(--fg);color:var(--paper)}
+#viewer :is(#prev,#next) svg{width:25px;height:25px;stroke-width:1.45}
+@media(max-width:620px),(max-height:420px){
+ #viewer #transport{padding-inline:5px 8px}
+ #viewer #transport #toggle{width:30px;height:30px}
+ #viewer #transport{gap:3px}
+}
 @media(prefers-reduced-motion:no-preference){
  #viewer[open]{transform-origin:var(--origin,center);animation:unfold .42s cubic-bezier(.2,.78,.24,1)}
  #viewer[open]::backdrop{animation:veil .28s ease-out}
