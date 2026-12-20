@@ -8,11 +8,7 @@ Object.assign(paths,{
  plus:'M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M6 10h8M10 6v8',
  minus:'M17 17l5 5M18 10a8 8 0 1 1-16 0 8 8 0 0 1 16 0M6 10h8'
 })
-const words={
- en:['Play','Pause','Mute','Unmute','Volume','Seek','Playback speed','Fullscreen','Exit fullscreen','Zoom in','Zoom out','Gallery'],
- uk:['Відтворити','Пауза','Вимкнути звук','Увімкнути звук','Гучність','Перемотування','Швидкість','На весь екран','Вийти з повного екрана','Збільшити','Зменшити','Галерея'],
- ru:['Воспроизвести','Пауза','Выключить звук','Включить звук','Громкость','Перемотка','Скорость','На весь экран','Выйти из полноэкранного режима','Увеличить','Уменьшить','Галерея']
-}
+const words=content.words
 const screenBox=$('#screen'),canvasBox=$('#canvas'),reel=$('#reel'),seek=$('#seek'),level=$('#level')
 let player=null,muted=false,speed=1,vol=1,zoomed=false
 function ui(selector,n,k){
@@ -25,11 +21,11 @@ function openGallery(i){
  if(card)viewer.style.setProperty('--origin', (card.left+card.width/2)+'px '+(card.top+card.height/2)+'px')
  viewer.showModal();viewer.tabIndex=-1;viewer.focus()
  ui('#level',4);ui('#seek',5);rateButton.ariaLabel=words[lang][6];ui('#reel',11)
- $('#category').textContent=group
+ $('#category').textContent=category(group)
  $('#switcher').replaceChildren()
  for(const k of Object.keys(groups[group])){
   const b=document.createElement('button')
-  b.textContent=({video:copy[lang][4],image:copy[lang][5],pwa:'PWA'})[k]
+  b.textContent=({video:copy[lang][4],image:copy[lang][5],pwa:content.labels[lang][3]})[k]
   b.dataset.kind=k
   b.onclick=()=>{if(type!==k){type=k;render();buildReel(0)}}
   $('#switcher').append(b)
@@ -186,7 +182,7 @@ function show(index,initial=false){
   present()
  }else{
   player?.pause()
-  media.onerror=()=>{if(pending===media){pending=null;$('#caption').textContent=({en:'Could not load media',ru:'Не удалось загрузить работу',uk:'Не вдалося завантажити роботу'})[lang]}}
+  media.onerror=()=>{if(pending===media){pending=null;$('#caption').textContent=content.labels[lang][5]}}
   if(isMovie){
    media.onloadeddata=()=>{media.onloadeddata=null;present()}
    media.still.decode().then(present,()=>{})
@@ -305,7 +301,7 @@ function commit(media,dir,initial){
  $('#zoom').hidden=video
  $('#prev').hidden=$('#next').hidden=list().length===1
  viewer.classList.toggle('movies',video)
- $('#caption').innerHTML='<strong>'+title+'</strong><span>'+String(current+1).padStart(2,'0')+' / '+list().length+'</span>'
+ $('#caption').innerHTML='<strong>'+esc(title)+'</strong><span>'+String(current+1).padStart(2,'0')+' / '+list().length+'</span>'
  for(const b of reel.children)b.setAttribute('aria-current',b===reel.children[current])
  const active=reel.children[current]
  reel.scrollTo({left:active.offsetLeft-(reel.clientWidth-active.offsetWidth)/2,behavior:initial||matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'})

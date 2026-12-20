@@ -12,11 +12,32 @@ const paths={
 }
 function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+paths[k]+'"/></svg>'}
 all('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
-const copy={
- en:['Performance','Motion Designer','Video ads, PWA design and static creatives.','Get in touch','Videos','Images','Light theme','Dark theme','Close','Previous','Next'],
- uk:['Моушн-дизайнер','для реклами','Відеореклама, дизайн PWA та статичні креативи.','Зв’язатися','Відео','Зображення','Світла тема','Темна тема','Закрити','Назад','Далі'],
- ru:['Моушн-дизайнер','для рекламы','Видеореклама, дизайн PWA и статичные креативы.','Связаться','Видео','Изображения','Светлая тема','Тёмная тема','Закрыть','Назад','Далее']
+const {copy,bios,companies,schools,identity}=content
+const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const category=key=>content.labels[lang][['Gambling','Health','SMM'].indexOf(key)]
+const [brand,copyright,email,telegram,tgUrl,linkedin,inUrl,alt,pageTitle,description]=identity
+document.title=pageTitle
+$('meta[name=description]').content=description
+$('.brand span').textContent=brand
+$('.intro').dataset.brand=brand
+all('.brand img,.vtop img').forEach(img=>img.alt=alt)
+$('footer span').textContent=copyright
+$('footer a').textContent=email
+$('footer a').href='mailto:'+email
+all('#info a').forEach((link,i)=>{
+ link.href=['mailto:'+email,tgUrl,inUrl][i]
+ link.firstChild.textContent=[email,telegram,linkedin][i]
+})
+all('#lang button').forEach(b=>b.textContent=content.labels[b.lang][4])
+$('.vtop img').src=content.images.darkLogo
+if(content.images.hero!=='symbol-large.webp'){
+ $('.art source').remove()
+ $('.art img').src=content.images.hero
 }
+const bg=$('.gothic-background')
+bg.poster=content.background[1]
+bg.src=content.background[0]
+document.documentElement.style.setProperty('--still','url("'+bg.poster+'")')
 const groups=structuredClone(baseGroups)
 const duration=[22,37,21,33,25,30,19,21,20,15,24,23,15,24,22,15,34,34,33,10]
 const uploads=new Map()
@@ -48,12 +69,12 @@ function tileURL(id,kind){
 const viewer=$('#viewer'),info=$('#info'),grid=$('#grid')
 function theme(){
  document.documentElement.classList.toggle('light',light)
- $('.brand img').src=$('link[rel=icon]').href=light?'black-small.webp':'white-small.webp'
+ $('.brand img').src=$('link[rel=icon]').href=light?content.images.lightLogo:content.images.darkLogo
  $('#theme').innerHTML=icon(light?'moon':'sun')
  $('#theme').ariaLabel=copy[lang][light?7:6]
 }
 function list(){return groups[group][type]}
-function label(id,i){return names[id]||group+' · '+(type==='pwa'?'PWA':copy[lang][5])+' '+String(i+1).padStart(2,'0')}
+function label(id,i){return content.titles[id]||names[id]||category(group)+' · '+(type==='pwa'?content.labels[lang][3]:copy[lang][5])+' '+String(i+1).padStart(2,'0')}
 function controls(selector,items,selected,format,change){
  const box=$(selector)
  box.replaceChildren()
@@ -71,19 +92,19 @@ function render(){
  renderBio()
  all('#lang button').forEach(b=>b.setAttribute('aria-pressed',b.lang===lang))
  $('#locale b').textContent=lang==='uk'?'UA':lang.toUpperCase()
- $('h1').innerHTML=c[0]+'<br><span>'+c[1]+'</span>'
+ $('h1').innerHTML=esc(c[0])+'<br><span>'+esc(c[1])+'</span>'
  $('.intro p').textContent=c[2]
  $('#contact span').textContent=$('#reach').textContent=c[3]
  all('.close').forEach(btn=>btn.ariaLabel=c[8])
  $('#prev').ariaLabel=c[9];$('#next').ariaLabel=c[10]
  theme()
- controls('nav',Object.keys(groups),group,k=>k+'<small>'+Object.values(groups[k]).flat().length+'</small>',k=>{group=k;if(!groups[k][type])type='video'})
- controls('#types',Object.keys(groups[group]),type,k=>icon(k)+({video:c[4],image:c[5],pwa:'PWA'})[k],k=>type=k)
+ controls('nav',Object.keys(groups),group,k=>esc(category(k))+'<small>'+Object.values(groups[k]).flat().length+'</small>',k=>{group=k;if(!groups[k][type])type='video'})
+ controls('#types',Object.keys(groups[group]),type,k=>icon(k)+esc(({video:c[4],image:c[5],pwa:content.labels[lang][3]})[k]),k=>type=k)
  grid.className=type
  grid.replaceChildren()
  list().forEach((id,i)=>{
   const btn=document.createElement('button'),video=type==='video'
-  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" decoding="async" src="'+tileURL(id,type)+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>'+Math.floor(duration[id]/60)+':'+String(duration[id]%60).padStart(2,'0')+'</time>':'')+'</div><span>'+label(id,i)+icon('arrow')+'</span>'
+  btn.innerHTML='<div class="poster"><img loading="'+(i<4?'eager':'lazy')+'" decoding="async" src="'+tileURL(id,type)+'" alt="">'+(video?'<i>'+icon('play')+'</i><time>'+Math.floor(duration[id]/60)+':'+String(duration[id]%60).padStart(2,'0')+'</time>':'')+'</div><span>'+esc(label(id,i))+icon('arrow')+'</span>'
   btn.onclick=()=>{openGallery(i)}
   if(type==='pwa'&&uploads.has(id)){
    const {width,height}=uploads.get(id)
@@ -101,65 +122,27 @@ all('dialog').forEach(d=>{
  d.onclick=e=>{if(e.target===d)d.close()}
 })
 
-const bios={
- en:['Portfolio','Bio','Work experience',
- 'I’m Illia, a motion designer based in Kropyvnytskyi, Ukraine. I’ve spent over two years making ads for consumer apps and iGaming.',
- 'Part-time','Full-time',
- 'I planned new variations of ads alongside my motion design work. I wrote opening hooks, developed concepts and turned them into briefs the team could animate.',
- 'I took app ads from the first brief and visual references to the final edit. I combined animation with AI-generated footage and adjusted the framing and timing for each social placement.',
- 'I made video and static ads for iGaming campaigns. I generated images and footage, produced voice-overs, synced dialogue to the characters’ mouths and designed the sound.',
- 'I progressed from Junior to Middle+ while creating video and static ads for iGaming affiliates. My work included voice-overs, lip-sync, face replacement and sound design.',
- 'My portfolio includes game demos, health app ads, PWA layouts and social posts. I use scripts and plugins to automate repetitive production tasks.',
- 'Tools & skills','Design & animation','Editing & sound','AI image & video','Automation','Education','Master’s degree in Management','Introduction to Motion Design','Scripting','Workflow automation','Explore my work'],
- uk:['Портфоліо','Про мене','Досвід роботи',
- 'Я Ілля, моушн-дизайнер із Кропивницького. Понад два роки створюю рекламу для застосунків та iGaming.',
- 'Часткова зайнятість','Повна зайнятість',
- 'Поєднував моушн-дизайн із продюсуванням реклами. Розробляв нові концепції та варіанти перших секунд ролика, готував для команди брифи на виробництво.',
- 'Створював рекламу застосунків від першого брифу та візуальних референсів до фінального монтажу. Поєднував анімацію з відео, згенерованим за допомогою ШІ. Адаптував композицію й темп роликів під формати соцмереж.',
- 'Створював відеорекламу й статичні креативи для iGaming. Генерував зображення та відео, готував озвучення, синхронізував рухи губ персонажів із репліками та працював над звуковим оформленням.',
- 'Виріс від Junior до Middle+, створюючи відео й банери для партнерського маркетингу в iGaming. Працював з озвученням, синхронізацією губ, заміною облич і саунд-дизайном.',
- 'У портфоліо є демонстрації ігор, реклама застосунків для здоров’я, макети PWA й дописи для соцмереж. Повторювані завдання автоматизую за допомогою скриптів і плагінів.',
- 'Інструменти та навички','Дизайн та анімація','Монтаж і звук','ШІ для зображень і відео','Автоматизація','Освіта','Магістр менеджменту','Вступ до моушн-дизайну','Написання скриптів','Автоматизація процесів','Мої роботи'],
- ru:['Портфолио','Обо мне','Опыт работы',
- 'Я Илья, моушн-дизайнер из Кропивницкого. Больше двух лет создаю рекламу для приложений и iGaming.',
- 'Частичная занятость','Полная занятость',
- 'Совмещал моушн-дизайн с продюсированием рекламы. Разрабатывал новые концепции, придумывал несколько вариантов начала ролика и готовил для команды брифы на производство.',
- 'Создавал рекламу приложений от первого брифа и подбора референсов до финального монтажа. Сочетал анимацию с видео, созданным с помощью ИИ. Адаптировал композицию и темп роликов под разные форматы соцсетей.',
- 'Делал видеорекламу и статичные креативы для iGaming. Генерировал изображения и видео, готовил озвучку, синхронизировал движения губ персонажей с репликами и работал над звуковым оформлением.',
- 'Вырос от Junior до Middle+, создавая ролики и баннеры для партнёрского маркетинга в iGaming. Работал с озвучкой, синхронизацией губ, заменой лиц и саунд-дизайном.',
- 'В портфолио есть демонстрации игр, реклама приложений о здоровье, макеты PWA и посты для соцсетей. Повторяющиеся задачи автоматизирую с помощью скриптов и плагинов.',
- 'Инструменты и навыки','Дизайн и анимация','Монтаж и звук','ИИ для изображений и видео','Автоматизация','Образование','Магистр менеджмента','Введение в моушн-дизайн','Написание скриптов','Автоматизация процессов','Мои работы']
-}
 function sample(name,i){
  const ids=groups[name].video
  const id=ids.includes([12,13,19][i])?[12,13,19][i]:ids[0]??groups[name].image[0]??groups[name].pwa?.[0]
  return id===undefined?'':'<img alt="" src="media/s'+id+'.webp">'
 }
 function profile(t){
- const sets=[
-  ['After Effects','Photoshop','Figma'],
-  ['Premiere Pro','FL Studio'],
-  ['Kling','Nano Banana','Midjourney','Seedance','Magnific Spaces','Weavy'],
-  ['Claude Code','Codex',t[19],t[20]]
- ]
+ const sets=content.skills.map(line=>line.split(',').map(x=>esc(x.trim())).filter(Boolean))
+ sets[3].push(...[t[19],t[20]].filter(Boolean))
+ const school=schools.map(esc)
  return `<aside><h2>${t[2]}</h2><p>${t[3]}</p><p>${t[10]}</p></aside>
  <div class="details">
  <h3>${t[11]}</h3>
  ${sets.map((tools,i)=>`<h4>${t[12+i]}</h4><div class="skills">${tools.map(x=>'<span>'+x+'</span>').join('')}</div>`).join('')}
  <h3>${t[16]}</h3>
- <div class="school"><strong>CUNTU <small>2019 – 2025</small></strong>${t[17]}</div>
- <div class="school"><strong>University Kaino</strong>${t[18]}</div>
+ <div class="school"><strong>${school[0]} <small>${school[1]}</small></strong>${t[17]}</div>
+ <div class="school"><strong>${school[2]}</strong>${t[18]}</div>
  <h3>${t[21]}</h3>
- <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}">${sample(name,i)}${name} ${icon('arrow')}</a>`).join('')}</div>
+ <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}">${sample(name,i)}${esc(category(name))} ${icon('arrow')}</a>`).join('')}</div>
  </div>`
 }
 
-const companies=[
- ['Ruby Labs','rlabs-company',[['Creative Producer','10.2026','12.2026',6],['Motion Designer','05.2026','12.2026',7]]],
- ['TraffHub','traffhub',[['Middle+ Motion Designer','08.2025','04.2026',8]]],
- ['DEVILS','trafficdevils',[['Middle+ Motion Designer','10.2024','08.2025',9]]],
- ['Big Papa Creo','bigpapacreo',[['Junior Motion Designer','09.2024','10.2024']]]
-]
 function renderBio(){
  const bio=location.hash==='#bio',t=bios[lang]
  all('.views a').forEach((a,i)=>{
@@ -169,9 +152,9 @@ function renderBio(){
  $('#history').hidden=!bio
  $('.intro').hidden=$('#gallery').hidden=bio
  if(!bio)return
- $('#history').innerHTML=profile(t)+'<div class="career">'+companies.map(([name,url,jobs],i)=>
- '<article><a href="https://www.linkedin.com/company/'+url+'/" target="_blank" rel="noopener"><img src="company'+i+'.webp" alt="">'+name+icon('arrow')+'</a>'+
- jobs.map(([role,start,end,n])=>'<section><div class="dates">'+start+' — '+end+(i===0?' · '+t[n-2]:'')+'</div><h3>'+role+'</h3>'+(n?'<p>'+t[n]+'</p>':'')+'</section>').join('')+'</article>').join('')+'</div>'
+ $('#history').innerHTML=profile(t.map(esc))+'<div class="career">'+companies.map(([name,url,jobs],i)=>
+ '<article><a href="'+esc(url)+'" target="_blank" rel="noopener"><img src="'+esc(content.images["company"+i])+'" alt="">'+esc(name)+icon('arrow')+'</a>'+
+ jobs.map(([role,start,end],j)=>{const n=[[6,7],[8],[9],[22]][i][j];return '<section><div class="dates">'+esc(start)+' — '+esc(end)+(i===0?' · '+esc(t[n-2]):'')+'</div><h3>'+esc(role)+'</h3>'+(t[n]?'<p>'+esc(t[n])+'</p>':'')+'</section>'}).join('')+'</article>').join('')+'</div>'
 }
 $('#history').addEventListener('click',e=>{
  const link=e.target.closest('[data-group]')

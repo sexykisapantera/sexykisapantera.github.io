@@ -1,3 +1,4 @@
+import {settings,update} from './content.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
 import {execFileSync as exec} from 'node:child_process'
@@ -5,7 +6,7 @@ import {randomUUID} from 'node:crypto'
 import catalog from '../catalog.js'
 import {fileURLToPath} from 'node:url'
 import os from 'node:os'
-const page=fs.readFileSync(new URL('page.txt',import.meta.url),'utf8')
+const page=fs.readFileSync(new URL('page.txt',import.meta.url),'utf8').replace('<!--settings-->',()=>fs.readFileSync(new URL('settings.txt',import.meta.url),'utf8'))
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const cloud=process.env.CODESPACE_NAME
 const origin=cloud?'https://'+cloud+'-4174.'+process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'http://127.0.0.1:4175'
@@ -60,7 +61,7 @@ if(cloud&&run('gh','api','user','--jq','.login').toLowerCase()!=='sexykisapanter
 let busy=false
 http.createServer(async(req,res)=>{
  res.setHeader('Cache-Control','no-store')
- res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; default-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' blob: https://sexykisapantera.github.io")
+ res.setHeader('Content-Security-Policy',"frame-ancestors 'none'; default-src 'self' blob:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; media-src 'self' blob: https://sexykisapantera.github.io; img-src 'self' blob: https://sexykisapantera.github.io")
  res.setHeader('Content-Type','text/plain; charset=utf-8')
  if(!cloud&&req.headers.host!==origin.slice(7)){res.writeHead(403);return res.end()}
  if(req.method==='GET'&&req.url==='/'){
@@ -75,16 +76,22 @@ http.createServer(async(req,res)=>{
  let dir
  try{
   if(git('branch','--show-current')!=='main'||git('status','--porcelain','--untracked-files=no'))throw Error('В проекте есть изменения. Проверь Git.')
-  if(req.url==='/status'){
-   const live=await fetch(site+'works.js?v='+Date.now(),{signal:AbortSignal.timeout(9000)})
-   return res.end(live.ok&&(await live.text()).trim()===fs.readFileSync('works.js','utf8').trim()?'live':'pending')
+  if(req.url==='/status'||req.url==='/content-status'){
+   const target=req.url==='/status'?'works.js':'content.js'
+   const live=await fetch(site+target+'?v='+Date.now(),{signal:AbortSignal.timeout(9000)})
+   return res.end(live.ok&&(await live.text()).trim()===fs.readFileSync(target,'utf8').trim()?'live':'pending')
   }
   if(req.url!=='/retry'){
    git('pull','--ff-only','origin','main')
    if(git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Предыдущая отправка не завершена. Повтори отправку.')
   }
   if(req.url==='/list')return res.end(JSON.stringify(entries()))
-  if(req.url==='/order'){
+  if(req.url==='/settings')return res.end(JSON.stringify({...settings(),rows:entries()}))
+  if(req.url==='/content'){
+   dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
+   await update(req,dir,run,git)
+   push()
+  }else if(req.url==='/order'){
    let body=''
    for await(const chunk of req){body+=chunk;if(body.length>100000)throw Error('Слишком большой список')}
    const {group,kind,before,order}=JSON.parse(body)
@@ -110,7 +117,7 @@ http.createServer(async(req,res)=>{
    git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio remove '+id,'--','works.js')
    push()
   }else if(req.url==='/retry'){
-   if(!/^Portfolio (upload|remove|order) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
+   if(!/^Portfolio (upload|remove|order|content) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
    push()
   }else{
    if(req.url!=='/publish'||git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Проверь предыдущую публикацию')

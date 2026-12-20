@@ -1,0 +1,156 @@
+<style>
+nav{display:flex;gap:8px;margin-top:28px;border-bottom:1px solid #463138}
+nav button{margin:0;width:auto;background:none;border-radius:0;color:#c4b8bf;border-bottom:2px solid transparent}
+nav [aria-pressed=true]{color:white;border-color:#fa4966}
+#settings{max-width:960px;margin:auto}
+#settings details{border:1px solid #44343b;border-radius:14px;background:#191519;padding:12px 18px;margin:12px 0}
+#settings summary{font-size:17px;color:#fff}
+.fields,.pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 18px}
+.fields label{min-width:0;font-size:14px}
+.fields .wide{grid-column:1/-1}
+textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white;font:inherit;line-height:1.55;border:1px solid #52434a;border-radius:10px;padding:13px;margin-top:8px}
+.pair video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:12px;margin-top:8px}
+.pair span:last-child video{filter:grayscale(1) brightness(2.7) invert(1) brightness(.88)}
+#settings img{height:64px;width:100%;object-fit:contain;margin:10px auto;background:#352d32;border-radius:8px}
+#settings .actions{position:sticky;bottom:0;background:#100d10f5;padding:8px;z-index:4;display:flex;gap:10px;flex-wrap:wrap}
+.actions button{width:auto;margin:0;flex:1}.actions output{width:100%;margin:0}
+#discard,#retryContent{background:#382932}
+#changes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;line-height:1.6}
+#settings [hidden]{display:none}
+@media(max-width:640px){.fields{grid-template-columns:1fr}.actions button{font-size:13px;padding:10px}}
+</style>
+<main id="settings" hidden>
+<h1>Содержание сайта</h1>
+<p>Общие параметры действуют во всех языках. Переводы редактируются отдельно.</p>
+<div id="sections"></div>
+<div id="changes" hidden></div>
+<div class="actions"><output id="notice" aria-live="polite"></output><button id="discard">Сбросить</button><button id="review">Проверить изменения</button><button id="commitContent" hidden>Опубликовать изменения</button><button id="retryContent" hidden>Повторить отправку</button></div>
+</main>
+<script>
+(()=>{
+ const $=id=>document.getElementById(id)
+ const panel=$('settings'),sections=$('sections'),notice=$('notice'),changes=$('changes')
+ let loaded=false,initial,draft,revision,files={},urls=[],fields=[],pending=false,poll
+ const el=(tag,parent,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;parent.append(node);return node}
+ function diff(){
+  return [...fields.filter(f=>f.ref[f.key]!==f.start).map(f=>f.name+' → '+(f.ref[f.key]||'пусто')),...Object.values(files).map(f=>f.name)]
+ }
+ function changed(){
+  changes.hidden=true;$('commitContent').hidden=true;$('review').hidden=false
+  notice.textContent=diff().length?'Есть неопубликованные изменения':''
+ }
+ window.addEventListener('beforeunload',e=>{if(diff().length){e.preventDefault();e.returnValue=''}})
+ function block(name,open=false){
+  const d=el('details',sections);d.open=open;el('summary',d,name)
+  const box=el('div',d);box.className='fields';return box
+ }
+ function field(box,ref,key,name,wide=false,placeholder=''){
+  const label=el('label',box,name)
+  if(wide)label.className='wide'
+  const input=el(wide?'textarea':'input',label)
+  input.value=ref[key]??'';input.placeholder=placeholder
+  input.maxLength=ref===draft.titles?100:5000
+  if(wide)input.rows=3
+  fields.push({ref,key,name:box.previousElementSibling.textContent+' / '+name,start:ref[key]})
+  input.oninput=()=>{if(ref===draft.titles&&!input.value)delete ref[key];else ref[key]=input.value;changed()}
+ }
+ function many(box,ref,labels,wide=[]){labels.split('|').forEach((label,i)=>field(box,ref,i,label,wide.includes(i)))}
+ function media(box,key,name){
+  const bg=key==='background',label=el('div',box,name)
+  if(bg)label.className='wide'
+  const input=el('input',label);input.type='file';input.accept=bg?'video/*':'image/png,image/jpeg,image/webp'
+  const pair=el('div',label);pair.className='pair'
+  const views=bg?['Тёмная','Светлая'].map(title=>{
+   const v=el('video',el('span',pair,title));v.muted=true;v.loop=true;v.playsInline=true;v.controls=true;v.preload='none';v.poster=site+draft.background[1];return v
+  }):[el('img',label)]
+  const original=site+(bg?draft.background[0]:draft.images[key])
+  for(const v of views)v.src=original
+  input.onchange=()=>{
+   const f=input.files[0]
+   if(f)files[key]=f;else delete files[key]
+   const src=f?URL.createObjectURL(f):original
+   if(f)urls.push(src)
+   for(const v of views){v.src=src;if(bg){v.poster=f?'':site+draft.background[1];if(f)v.play().catch(()=>{})}}
+   changed()
+  }
+ }
+ function build(){
+  urls.forEach(u=>URL.revokeObjectURL(u));urls=[];files={};fields=[];draft=structuredClone(initial);sections.replaceChildren()
+  const bg=block('Видеофон',true)
+  media(bg,'background','Один ролик для обеих тем · до 300 МБ')
+  const photos=block('Логотипы и графика')
+  Object.keys(draft.images).forEach((k,i)=>media(photos,k,['Логотип · тёмная','Логотип · светлая','Символ на главной',...draft.companies.map(c=>c[0])][i]))
+  many(block('Имя, контакты и вкладка браузера'),draft.identity,'Имя в шапке|Копирайт|Email|Подпись Telegram|Ссылка Telegram|Подпись LinkedIn|Ссылка LinkedIn|Описание логотипа|Заголовок страницы|Описание сайта',[9])
+  const skills=block('Образование и инструменты')
+  many(skills,draft.schools,'Учебное заведение|Годы|Школа')
+  many(skills,draft.skills,'Дизайн через запятую|Звук и монтаж|ИИ|Автоматизация')
+  draft.companies.forEach(c=>{
+   const b=block('Опыт · '+c[0]);many(b,c,'Компания|Ссылка')
+   c[2].forEach((job,i)=>many(b,job,'Должность '+(i+1)+'|Начало|Конец'))
+  })
+  const lang=el('select',sections);lang.ariaLabel='Язык редактирования'
+  const langs={}
+  for(const [l,title] of Object.entries({ru:'Русский',uk:'Українська',en:'English'})){
+   el('option',lang,title).value=l
+   const start=sections.children.length
+   many(block(title+' · Главная и кнопки'),draft.copy[l],'Заголовок · строка 1|Строка 2|Подзаголовок|Связаться|Видео|Изображения|Светлая тема|Тёмная тема|Закрыть|Назад|Вперёд',[2])
+   many(block(title+' · Разделы'),draft.labels[l],'Gambling|Health|SMM|PWA|Название языка|Ошибка загрузки')
+   many(block(title+' · Bio'),draft.bios[l],'Портфолио|Био|Заголовок опыта|О себе|Занятость 1|Занятость 2|Компания 1 · роль 1|Компания 1 · роль 2|Компания 2|Компания 3|О работах|Навыки|Дизайн|Монтаж|ИИ|Автоматизация|Образование|Степень|Курс|Скрипты|Процессы|Мои работы|Компания 4',[3,6,7,8,9,10,22])
+   many(block(title+' · Галерея и плеер'),draft.words[l],'Воспроизвести|Пауза|Выключить звук|Включить звук|Громкость|Перемотка|Скорость|На весь экран|Свернуть|Приблизить|Отдалить|Галерея')
+   langs[l]=Array.from(sections.children).slice(start)
+  }
+  lang.onchange=()=>{for(const [l,nodes] of Object.entries(langs))nodes.forEach(n=>n.hidden=l!==lang.value)}
+  lang.onchange()
+  const titles=block('Подписи к работам')
+  for(const row of rows){
+   const wrap=el('div',titles)
+   const image=el('img',wrap);image.loading='lazy';image.src=site+'media/s'+row.id+'.webp'
+   field(wrap,draft.titles,row.id,row.group+' · '+(row.title||row.kind),false,row.title)
+  }
+  changed()
+ }
+ function lock(on){pending=on;sections.inert=on;for(const b of panel.querySelectorAll('button'))b.disabled=on}
+ async function load(){
+  lock(true);notice.textContent='Загружаю настройки…'
+  try{const result=JSON.parse(await api('/settings'));initial=result.data;revision=result.revision;rows=result.rows;build();loaded=true}
+  catch(e){notice.textContent=e.message;$('retryContent').hidden=false}
+  finally{lock(false)}
+ }
+ function tab(on){
+  if(pending||saving)return
+  clearTimeout(timer)
+  if(on&&dirty()){alert('Сначала опубликуй или сбрось порядок работ.');return}
+  panel.hidden=!on;$('workPanel').hidden=on
+  $('contentTab').setAttribute('aria-pressed',on);$('workTab').setAttribute('aria-pressed',!on)
+  if(on&&(!loaded||!diff().length))load()
+ }
+ $('contentTab').onclick=()=>tab(true);$('workTab').onclick=()=>tab(false)
+ $('discard').onclick=()=>{if(loaded&&(!diff().length||confirm('Сбросить все изменения содержания?')))build()}
+ $('review').onclick=()=>{
+  const lines=diff()
+  if(!lines.length){notice.textContent='Изменений пока нет';return}
+  changes.textContent=lines.join('\n');changes.hidden=false
+  $('commitContent').hidden=false;$('review').hidden=true;changes.scrollIntoView({block:'center'})
+ }
+ async function status(n=0){
+  try{if(await api('/content-status')==='live'){notice.textContent='Сайт обновлён';return}}catch{}
+  if(n<35)poll=setTimeout(()=>status(n+1),5000)
+  else notice.textContent='GitHub принял изменения. Сборка пока не подтверждена.'
+ }
+ async function submit(retry){
+  clearTimeout(poll);lock(true);clearTimeout(timer)
+  try{
+   const body=new FormData()
+   body.set('data',JSON.stringify(draft));body.set('revision',revision)
+   for(const [k,f] of Object.entries(files))body.set(k,f)
+   notice.textContent='Подготавливаю файлы и отправляю изменения…'
+   await api(retry?'/retry':'/content',null,retry?null:body)
+   $('retryContent').hidden=true;await load()
+   notice.textContent='Отправлено на GitHub. Проверяю сборку…';poll=setTimeout(()=>status(),6000)
+  }catch(e){notice.textContent=e.message;$('retryContent').hidden=!e.message.includes('отправк')}
+  finally{lock(false)}
+ }
+ $('commitContent').onclick=()=>submit(false)
+ $('retryContent').onclick=()=>submit(true)
+})()
+</script>
