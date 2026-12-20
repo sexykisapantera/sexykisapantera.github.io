@@ -18,14 +18,27 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
 #changes{white-space:pre-wrap;overflow-wrap:anywhere;max-height:40vh;overflow:auto;line-height:1.6}
 #settings [hidden]{display:none}
 @media(max-width:640px){.fields{grid-template-columns:1fr}.actions button{font-size:13px;padding:10px}}
+#siteView{padding:0;border:0;background:#191519;color:white;width:100%;height:100dvh;max-width:none;max-height:none}
+#siteView[open]{display:flex;flex-direction:column}
+body:has(#siteView[open]){overflow:hidden}
+#siteView div{display:flex;align-items:center;gap:6px;padding:8px 12px;flex-wrap:wrap}
+#siteView strong{margin-right:auto;font-size:14px}
+#siteView button,#openView{background:#392c33}
+#siteView button{margin:0;width:auto;padding:9px 14px;font-size:14px}
+#siteView [aria-pressed=true]{background:#b82a44;color:white}
+#siteFrame{width:100%;flex:1;min-height:0;border:0;background:#100d10}
 </style>
 <main id="settings" hidden>
 <h1>Содержание сайта</h1>
-<p>Общие параметры действуют во всех языках. Переводы редактируются отдельно.</p>
+<p>Общие параметры действуют во всех языках. Перед публикацией проверь все три языка в предпросмотре.</p>
 <div id="sections"></div>
 <div id="changes" hidden></div>
-<div class="actions"><output id="notice" aria-live="polite"></output><button id="discard">Сбросить</button><button id="review">Проверить изменения</button><button id="commitContent" hidden>Опубликовать изменения</button><button id="retryContent" hidden>Повторить отправку</button></div>
+<div class="actions"><output id="notice" aria-live="polite"></output><button id="openView" disabled>Предпросмотр</button><button id="discard">Сбросить</button><button id="review">Проверить изменения</button><button id="commitContent" hidden>Опубликовать изменения</button><button id="retryContent" hidden>Повторить отправку</button></div>
 </main>
+<dialog id="siteView" aria-label="Предпросмотр сайта">
+<div><strong>Предпросмотр · Черновик</strong><button lang="ru">RU</button><button lang="uk">UA</button><button lang="en">EN</button><button id="closeView">К редактированию ×</button></div>
+<iframe id="siteFrame" title="Сайт с текущими изменениями" allowfullscreen></iframe>
+</dialog>
 <script>
 (()=>{
  const $=id=>document.getElementById(id)
@@ -34,6 +47,45 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
  const el=(tag,parent,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;parent.append(node);return node}
  const languages=['ru','uk','en'],models=new Map(),jobs=new Map()
  let automatic=true,feedback,again
+ const dialog=$('siteView'),frame=$('siteFrame'),langButtons=dialog.querySelectorAll('[lang]')
+ let previewUrls=[],observer
+ function selectLanguage(code){
+  for(const b of langButtons)b.setAttribute('aria-pressed',b.lang===code)
+ }
+ for(const b of langButtons)b.onclick=()=>{
+  frame.contentDocument.querySelector('#lang button[lang="'+b.lang+'"]')?.click()
+ }
+ frame.onload=()=>{
+  if(!dialog.open)return
+  const doc=frame.contentDocument
+  if(!doc.querySelector('#lang'))return
+  const sync=()=>selectLanguage(doc.documentElement.lang)
+  observer=new MutationObserver(sync)
+  observer.observe(doc.documentElement,{attributes:true,attributeFilter:['lang']})
+  doc.querySelector('#lang button[lang="'+sections.querySelector('select').value+'"]').click()
+  sync()
+ }
+ $('openView').onclick=()=>{
+  if(!loaded||pending)return
+  const data=structuredClone(draft)
+  for(const [key,file] of Object.entries(files)){
+   const url=URL.createObjectURL(file)
+   previewUrls.push(url)
+   if(key==='background')data.background=[url,'']
+   else data.images[key]=url
+  }
+  frame.previewData=data
+  frame.src='/preview'
+  dialog.showModal()
+ }
+ $('closeView').onclick=()=>dialog.close()
+ dialog.onclose=()=>{
+  observer?.disconnect()
+  frame.removeAttribute('src')
+  delete frame.previewData
+  previewUrls.forEach(url=>URL.revokeObjectURL(url))
+  previewUrls=[]
+ }
  function model(sourceLanguage,targetLanguage){
   const k=sourceLanguage+targetLanguage
   if(!models.has(k)){
@@ -46,6 +98,7 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
  function translationState(){
   const active=[...jobs.values()].some(j=>!j.failed)
   const failed=[...jobs.values()].some(j=>j.failed)
+  $('openView').disabled=pending||!loaded||active
   $('review').disabled=pending||active||failed
   again.hidden=!failed
   feedback.textContent=!('Translator' in window)?'Автоперевод недоступен. Используй Chrome на компьютере или заполни переводы вручную.':

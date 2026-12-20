@@ -1,3 +1,4 @@
+import {preview} from './preview.mjs'
 import {settings,update} from './content.mjs'
 import http from 'node:http'
 import fs from 'node:fs'
@@ -68,6 +69,7 @@ http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','text/html; charset=utf-8')
   return res.end(page.replace('TOKEN',token))
  }
+ if(req.method==='GET')return preview(req,res,site)
  // Codespaces can rewrite Origin at its reverse proxy. Require browser
  // same-origin metadata in that case, in addition to the session token.
  const sameOrigin=req.headers.origin===origin||(cloud&&req.headers['sec-fetch-site']==='same-origin')
