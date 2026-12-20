@@ -150,7 +150,7 @@ async function send(path,id){
 group.addEventListener("change",draw);kind.onchange=draw;file.addEventListener("change",draw)
 form.onsubmit=e=>{e.preventDefault();send('/publish')}
 retryButton.onclick=()=>send('/retry')
-refresh().catch(e=>{out.textContent=e.message;retryButton.hidden=false})
+const initialList=refresh().catch(e=>{out.textContent=e.message;retryButton.hidden=false})
 </script>
 <!--settings-->
 </html>

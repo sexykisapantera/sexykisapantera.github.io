@@ -51,7 +51,7 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
   input.value=ref[key]??'';input.placeholder=placeholder
   input.maxLength=ref===draft.titles?100:5000
   if(wide)input.rows=3
-  fields.push({ref,key,name:box.previousElementSibling.textContent+' / '+name,start:ref[key]})
+  fields.push({ref,key,name:box.closest('details').querySelector('summary').textContent+' / '+name,start:ref[key]})
   input.oninput=()=>{if(ref===draft.titles&&!input.value)delete ref[key];else ref[key]=input.value;changed()}
  }
  function many(box,ref,labels,wide=[]){labels.split('|').forEach((label,i)=>field(box,ref,i,label,wide.includes(i)))}
@@ -112,7 +112,7 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
  function lock(on){pending=on;sections.inert=on;for(const b of panel.querySelectorAll('button'))b.disabled=on}
  async function load(){
   lock(true);notice.textContent='Загружаю настройки…'
-  try{const result=JSON.parse(await api('/settings'));initial=result.data;revision=result.revision;rows=result.rows;build();loaded=true}
+  try{await initialList;const result=JSON.parse(await api('/settings'));initial=result.data;revision=result.revision;rows=result.rows;build();loaded=true}
   catch(e){notice.textContent=e.message;$('retryContent').hidden=false}
   finally{lock(false)}
  }
