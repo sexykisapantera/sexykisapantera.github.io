@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" width="144" height="144">
+<g id="blade" fill="#fff">
+<path d="M3 3Q19 14 38 9L69 7Q35 11 25 17L31 11Q19 14 12 12Q13 19 11 31L17 25Q11 35 7 69L9 38Q14 19 3 3Z"/>
+<path d="M0 19Q7 16 8 8Q16 7 19 0L17 7L10 10L7 17Z"/>
+<path d="M12 12Q20 18 23 23Q18 20 12 12Z"/>
+</g><use href="#blade" transform="rotate(180 72 72)"/>
+</svg>

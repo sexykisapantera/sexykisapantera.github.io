@@ -8,35 +8,27 @@ header{background:#0b090aeb}.light header{background:#ededeeeb}
 .bar{background:#100b0db8;border:1px solid var(--line);border-radius:16px;padding:0 16px;backdrop-filter:blur(12px)}
 .light .bar{background:#fff9}
 .poster{background:transparent;overflow:visible;border-radius:0;--ratio:1;transition:transform .32s cubic-bezier(.2,.7,.25,1);isolation:isolate}
-.poster img{display:block;padding:3%;border-radius:22px}
-.poster img{
-  --outer:calc(3.5% / var(--ratio));
-  --inner:calc(8% / var(--ratio));
-  mask-image:linear-gradient(to right,transparent var(--outer),#000 var(--inner),#000 calc(100% - var(--inner)),transparent calc(100% - var(--outer))),
-    linear-gradient(to bottom,transparent 3.5%,#000 8%,#000 92%,transparent 96.5%);
-  mask-composite:intersect;
-}
+.poster img{display:block;padding:0;border-radius:7px 26px}
 #grid.pwa{align-items:start}
 .pwa .poster{--ratio:calc(504 / 224);aspect-ratio:auto}
 .pwa .poster:has(img:is([src$="t34.webp"],[src$="t37.webp"])){--ratio:calc(504 / 299)}
 .pwa .poster:has(img:is([src$="t40.webp"],[src$="t41.webp"])){--ratio:calc(504 / 378)}
 .pwa .poster img{padding:0;height:auto;aspect-ratio:auto var(--ratio);object-fit:contain}
 .poster:after{
-  content:"";position:absolute;inset:0;pointer-events:none;
-  z-index:2;background:url(assets/frame.png) center/100% 100% no-repeat;
-  filter:brightness(1.85) drop-shadow(0 1px 1px #000) drop-shadow(0 0 1px #000);
-  transition:filter .25s;
+ content:"";position:absolute;inset:-7px;pointer-events:none;z-index:2;
+ border-image:url(assets/twins.svg) 72 / clamp(44px,5vw,74px);
+ filter:drop-shadow(0 1px 1px #0009);opacity:.86;transition:opacity .2s;
 }
-.poster i,.poster time{z-index:3;bottom:12%}
-.poster i{left:12%}
-.poster time{right:12%}
+.poster i,.poster time{z-index:3;bottom:7%}
+.poster i{left:7%}
+.poster time{right:7%}
 #grid button:hover .poster img{transform:none}
 @media(hover:hover) and (prefers-reduced-motion:no-preference){
   #grid button:hover .poster{transform:scale(1.025)}
 }
-#grid button:hover .poster:after{filter:brightness(2.3) drop-shadow(0 1px 1px #000) drop-shadow(0 0 3px #ff2438)}
-.light #grid .poster:after{filter:brightness(0) drop-shadow(0 0 .5px #0009)}
-.light #grid button:hover .poster:after{filter:brightness(0) drop-shadow(0 0 .5px #0009) drop-shadow(0 0 3px #ff2438)}
+#grid button:hover .poster:after{opacity:1}
+.light #grid .poster:after{filter:brightness(0) drop-shadow(0 1px 1px #fff9)}
+@media(max-width:760px){.poster:after{inset:-4px}}
 [aria-pressed=true] small{background:#be23232b}
 .pointer:before{display:none}
 #cursor-echo{position:fixed;inset:0;z-index:998;pointer-events:none}
@@ -45,13 +37,8 @@ header{background:#0b090aeb}.light header{background:#ededeeeb}
 .light .pointer img{filter:brightness(0) invert(15%) sepia(100%) saturate(5800%) hue-rotate(350deg) brightness(.58) drop-shadow(0 0 1px #fff9)}
 @media(hover:none),(pointer:coarse){#cursor-echo,.pointer{display:none!important}}
 @media(max-width:760px){.bar{padding:0 12px 12px}#types{margin-top:12px}}
-@media(prefers-reduced-motion:reduce){.gothic-background{display:none}body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:url(assets/poster-v4.jpg) center/cover no-repeat}.poster:after{transition:none}}
+@media(prefers-reduced-motion:reduce){.gothic-background{display:none}body:before{content:"";position:fixed;inset:0;z-index:-2;pointer-events:none;background:url(assets/poster-v5.jpg) center/cover no-repeat}.poster:after{transition:none}}
 
-/* Keep the corners at the same scale on both axes for each cover ratio. */
-.pwa .poster:after {
-  background:none;
-  border-image: url(assets/frame.png) 200 / 15.03% calc(15.03% / var(--ratio)) / 0 repeat;
-}
 #cursor-echo{width:640px;height:640px;will-change:transform}
 .pointer img{filter:drop-shadow(0 0 1px #130002) drop-shadow(0 0 3px #ed1028)}
 @media(prefers-reduced-motion:no-preference){.pointer img{transition:filter .2s ease}}
