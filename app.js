@@ -19,7 +19,6 @@ const [brand,copyright,email,telegram,tgUrl,linkedin,inUrl,alt,pageTitle,descrip
 document.title=pageTitle
 $('meta[name=description]').content=description
 $('.brand span').textContent=brand
-$('.intro').dataset.brand=brand
 all('.brand img,.vtop img').forEach(img=>img.alt=alt)
 $('footer span').textContent=copyright
 $('footer a').textContent=email

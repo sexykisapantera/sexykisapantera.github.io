@@ -118,4 +118,3 @@ header{background:#0b090aeb}.light header{background:#ededeeeb}
 @keyframes unfold{from{opacity:0;transform:scale(.91)}to{opacity:1;transform:none}}
 @keyframes veil{from{opacity:0}}
 @keyframes rise{from{opacity:0;translate:0 12px}}
-.intro:before{content:attr(data-brand)}

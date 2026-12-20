@@ -32,6 +32,77 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
  const panel=$('settings'),sections=$('sections'),notice=$('notice'),changes=$('changes')
  let loaded=false,initial,draft,revision,files={},urls=[],fields=[],pending=false,poll
  const el=(tag,parent,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;parent.append(node);return node}
+ const languages=['ru','uk','en'],models=new Map(),jobs=new Map()
+ let automatic=true,feedback,again
+ function model(sourceLanguage,targetLanguage){
+  const k=sourceLanguage+targetLanguage
+  if(!models.has(k)){
+   const ready=Translator.create({sourceLanguage,targetLanguage})
+   models.set(k,ready)
+   ready.catch(()=>models.delete(k))
+  }
+  return models.get(k)
+ }
+ function translationState(){
+  const active=[...jobs.values()].some(j=>!j.failed)
+  const failed=[...jobs.values()].some(j=>j.failed)
+  $('review').disabled=pending||active||failed
+  again.hidden=!failed
+  feedback.textContent=!('Translator' in window)?'Автоперевод недоступен. Используй Chrome на компьютере или заполни переводы вручную.':
+   !automatic?'Ручной режим. Готовые переводы сохранены в черновике.':
+   failed?'Перевод не завершён. Повтори или отключи автоперевод и проверь поля вручную.':
+   active?'Перевожу… При первом запуске Chrome загружает языковые пакеты.':
+   'Меняй текст на выбранном языке. Переводы появятся в двух других версиях. Правки вручную имеют приоритет.'
+ }
+ function schedule(source,delay=600){
+  const {section,key,locale}=source
+  if(!section||!automatic)return
+  const id=section+':'+key
+  const previous=jobs.get(id)
+  clearTimeout(previous?.timer)
+  jobs.delete(id)
+  const targets=fields.filter(f=>f.section===section&&f.key===key&&f.locale!==locale&&!f.manual)
+  if(!targets.length){translationState();return}
+  const value=source.input.value
+  const reset=value===source.start
+  const job={source}
+  jobs.set(id,job)
+  // Start model creation inside the input gesture, before the debounce.
+  const pairs=targets.map(f=>reset||!value.trim()?null:model(locale,f.locale))
+  job.timer=setTimeout(async()=>{
+   try{
+    const result=await Promise.all(targets.map(async(f,i)=>reset?f.start:pairs[i]?await (await pairs[i]).translate(value):''))
+    if(jobs.get(id)!==job)return
+    targets.forEach((f,i)=>{
+     if(!f.manual)f.input.value=f.ref[key]=result[i]
+    })
+    jobs.delete(id)
+    changed()
+   }catch{
+    if(jobs.get(id)!==job)return
+    job.failed=true
+   }
+   translationState()
+  },delay)
+  translationState()
+ }
+ function translationControls(){
+  const label=el('label',sections)
+  const toggle=el('input',label);toggle.type='checkbox';toggle.style.width='auto'
+  toggle.disabled=!('Translator' in window)
+  toggle.checked=automatic=automatic&&!toggle.disabled
+  label.append(' Автоперевод на два других языка')
+  feedback=el('p',sections);feedback.setAttribute('aria-live','polite')
+  again=el('button',sections,'Повторить перевод')
+  again.onclick=()=>{for(const job of [...jobs.values()])if(job.failed)schedule(job.source,0)}
+  toggle.onchange=()=>{
+   automatic=toggle.checked
+   if(!automatic){for(const job of jobs.values())clearTimeout(job.timer);jobs.clear()}
+   else for(const f of fields)if(f.manual&&f.ref[f.key]!==f.start)schedule(f,0)
+   changed();translationState()
+  }
+  translationState()
+ }
  function diff(){
   return [...fields.filter(f=>f.ref[f.key]!==f.start).map(f=>f.name+' → '+(f.ref[f.key]||'пусто')),...Object.values(files).map(f=>f.name)]
  }
@@ -51,8 +122,13 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
   input.value=ref[key]??'';input.placeholder=placeholder
   input.maxLength=ref===draft.titles?100:5000
   if(wide)input.rows=3
-  fields.push({ref,key,name:box.closest('details').querySelector('summary').textContent+' / '+name,start:ref[key]})
-  input.oninput=()=>{if(ref===draft.titles&&!input.value)delete ref[key];else ref[key]=input.value;changed()}
+  const info={ref,key,input,name:box.closest('details').querySelector('summary').textContent+' / '+name,start:ref[key]}
+  for(const section of ['copy','bios','words','labels']){
+   const locale=languages.find(l=>draft[section][l]===ref)
+   if(locale&&!(section==='labels'&&key===4))Object.assign(info,{locale,section})
+  }
+  fields.push(info)
+  input.oninput=()=>{if(ref===draft.titles&&!input.value)delete ref[key];else ref[key]=input.value;changed();if(info.section){info.manual=true;schedule(info)}}
  }
  function many(box,ref,labels,wide=[]){labels.split('|').forEach((label,i)=>field(box,ref,i,label,wide.includes(i)))}
  function media(box,key,name){
@@ -75,6 +151,8 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
   }
  }
  function build(){
+  for(const job of jobs.values())clearTimeout(job.timer)
+  jobs.clear()
   urls.forEach(u=>URL.revokeObjectURL(u));urls=[];files={};fields=[];draft=structuredClone(initial);sections.replaceChildren()
   const bg=block('Видеофон',true)
   media(bg,'background','Один ролик для обеих тем · до 300 МБ')
@@ -89,6 +167,7 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
    c[2].forEach((job,i)=>many(b,job,'Должность '+(i+1)+'|Начало|Конец'))
   })
   const lang=el('select',sections);lang.ariaLabel='Язык редактирования'
+  translationControls()
   const langs={}
   for(const [l,title] of Object.entries({ru:'Русский',uk:'Українська',en:'English'})){
    el('option',lang,title).value=l
@@ -109,7 +188,7 @@ textarea{display:block;width:100%;resize:vertical;background:#110e11;color:white
   }
   changed()
  }
- function lock(on){pending=on;sections.inert=on;for(const b of panel.querySelectorAll('button'))b.disabled=on}
+ function lock(on){pending=on;sections.inert=on;for(const b of panel.querySelectorAll('button'))b.disabled=on;if(feedback)translationState()}
  async function load(){
   lock(true);notice.textContent='Загружаю настройки…'
   try{await initialList;const result=JSON.parse(await api('/settings'));initial=result.data;revision=result.revision;rows=result.rows;build();loaded=true}
