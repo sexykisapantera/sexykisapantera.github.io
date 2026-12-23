@@ -75,6 +75,17 @@ http.createServer(async(req,res)=>{
   res.setHeader('Content-Type','text/html; charset=utf-8')
   return res.end(page.replace('TOKEN',token))
  }
+ if(req.method==='GET'&&req.url==='/upload-sample'){
+  const sample=entries().filter(x=>x.kind==='video'&&Number.isSafeInteger(x.id))
+   .map(x=>'media/'+x.id+'.mp4').filter(f=>fs.existsSync(f))
+   .sort((a,b)=>fs.statSync(b).size-fs.statSync(a).size)[0]
+  if(!sample){res.writeHead(404);return res.end('Нет видео для проверки')}
+  res.setHeader('Content-Type','video/mp4')
+  res.setHeader('Content-Length',fs.statSync(sample).size)
+  const stream=fs.createReadStream(sample)
+  stream.on('error',()=>res.destroy())
+  return stream.pipe(res)
+ }
  if(req.method==='GET')return preview(req,res,site)
  // Codespaces can rewrite Origin at its reverse proxy. Require browser
  // same-origin metadata in that case, in addition to the session token.
