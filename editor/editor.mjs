@@ -1,3 +1,4 @@
+import {receive,take} from './uploads.mjs'
 import {categoryList,editCategories} from './categories.mjs'
 import {preview} from './preview.mjs'
 import {settings,update} from './content.mjs'
@@ -81,6 +82,7 @@ http.createServer(async(req,res)=>{
  busy=true
  let dir
  try{
+  if(req.url==='/upload-start'||req.url==='/upload-part')return await receive(req,res)
   if(git('branch','--show-current')!=='main'||git('status','--porcelain','--untracked-files=no'))throw Error('В проекте есть изменения. Проверь Git.')
   if(req.url==='/status'||req.url==='/content-status'){
    const target=req.url==='/status'?'works.js':'content.js'
@@ -162,8 +164,11 @@ http.createServer(async(req,res)=>{
    const custom=!Object.hasOwn(catalog.baseGroups,group)
    if(!categories().some(c=>!c.deleted&&c.group===group)||!['video','image','pwa'].includes(kind)||kind==='pwa'&&!custom&&group!=='Gambling'||/[<>&]/.test(title)||title.length>80)throw Error('Проверь раздел и название')
    const list=works(),id=Date.now(),item={group,kind,title,id}
-   dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
-   fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))
+   if(form.has('upload'))dir=take(form.get('upload'),form.get('size'))
+   else{
+    dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
+    fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))
+   }
    const files=prepare(dir+'/input',dir,item)
    for(const file of files)fs.copyFileSync(dir+'/'+file,'media/'+file,fs.constants.COPYFILE_EXCL)
    fs.writeFileSync('works.js',prefix+JSON.stringify([...list,item],null,2)+'\n')

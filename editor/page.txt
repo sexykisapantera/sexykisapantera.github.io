@@ -54,6 +54,7 @@ const form=document.querySelector('form'),{group,kind,file}=form.elements,out=do
 group.onchange=()=>{kind.options[1].disabled=['Health','SMM'].includes(group.value);if(kind.selectedOptions[0].disabled)kind.value='image'}
 let url
 file.onchange=()=>{
+ clearTimeout(timer);out.textContent='';retryButton.hidden=true
  preview.replaceChildren();if(url)URL.revokeObjectURL(url)
  const f=file.files[0];if(!f)return
  const video=f.type.startsWith('video/')
@@ -82,7 +83,7 @@ const site='https://sexykisapantera.github.io/'
 async function api(path,id,payload){
  const r=await fetch(path,{method:'POST',headers:{'X-Editor':'TOKEN','X-Id':String(id)},body:payload||(path==='/publish'?new FormData(form):path==='/order'?JSON.stringify({group:group.value,kind:kind.value,before,order:ids()}):null)})
  const text=await r.text()
- if(!r.ok)throw Error(text.slice(0,220))
+ if(!r.ok)throw Error('HTTP '+r.status+' · '+(text.slice(0,220)||'Сервер не принял запрос. Проверь подключение к Codespaces.'))
  return text
 }
 function draw(){
@@ -256,17 +257,34 @@ async function check(n=0){
  if(n<25)timer=setTimeout(()=>check(n+1),6000)
  else out.textContent='Отправлено. Обновление Pages пока не подтверждено.'
 }
+async function uploadWork(){
+ const data=new FormData(form),source=data.get('file')
+ if(!source?.size||source.size>300000000)throw Error('Выбери непустой файл до 300 МБ')
+ const key=await api('/upload-start')
+ const step=4*1024*1024
+ data.delete('file');data.set('upload',key);data.set('size',source.size)
+ for(let start=0;start<source.size;start+=step){
+  const end=Math.min(start+step,source.size)
+  out.textContent='Загружаю '+Math.floor(100*start/source.size)+'% · '+source.name
+  const received=await api('/upload-part',key+':'+start,source.slice(start,end))
+  if(Number(received)!==end)throw Error('Размер загруженной части не совпал')
+ }
+ out.textContent='Загружено 100% · Обрабатываю файл и отправляю на GitHub…'
+ return api('/publish',null,data)
+}
 async function send(path,id){
  saving=true;clearTimeout(timer)
  const controls=[...document.querySelectorAll('button')]
+ form.inert=true
  controls.forEach(b=>b.disabled=true)
  out.scrollIntoView({block:'center'});out.textContent='Отправляю изменения…'
  try{
-  out.textContent=await api(path,id);retryButton.hidden=true
+  const result=path==='/publish'?await uploadWork():await api(path,id);retryButton.hidden=true
   if(path==='/publish'){file.value='';form.elements.title.value='';file.onchange()}
+  out.textContent=result
   await refresh();timer=setTimeout(()=>check(),6000)
  }catch(e){out.textContent=e.message;retryButton.hidden=false}
- finally{saving=false;controls.forEach(b=>b.disabled=false);sync()}
+ finally{form.inert=false;saving=false;controls.forEach(b=>b.disabled=false);sync()}
 }
 group.addEventListener("change",draw);kind.onchange=draw;file.addEventListener("change",draw)
 form.onsubmit=e=>{e.preventDefault();send('/publish')}
