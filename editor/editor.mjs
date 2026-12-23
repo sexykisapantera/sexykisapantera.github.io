@@ -1,3 +1,4 @@
+import {createHash} from 'node:crypto'
 import {receive,take} from './uploads.mjs'
 import {categoryList,editCategories} from './categories.mjs'
 import {preview} from './preview.mjs'
@@ -157,7 +158,7 @@ http.createServer(async(req,res)=>{
    if(!/^Portfolio (upload|remove|order|content|category) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
    push()
   }else{
-   if(req.url!=='/publish'||git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Проверь предыдущую публикацию')
+   if(!['/publish','/test-upload'].includes(req.url)||git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Проверь предыдущую публикацию')
    if(+req.headers['content-length']>300000000)throw Error('Лимит 300 МБ')
    const form=await new Request(origin,{method:'POST',body:req,headers:req.headers,duplex:'half'}).formData()
    const [group,kind,title]=['group','kind','title'].map(k=>String(form.get(k)||'').trim())
@@ -170,6 +171,13 @@ http.createServer(async(req,res)=>{
     fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))
    }
    const files=prepare(dir+'/input',dir,item)
+   if(req.url==='/test-upload'){
+    const input=fs.readFileSync(dir+'/input')
+    const hash=createHash('sha256').update(input).digest('hex')
+    const output=files.find(f=>f===id+'.mp4'||f===id+'.webp')
+    const size=fs.statSync(dir+'/'+output).size
+    return res.end('Проверка пройдена без публикации. Получено '+input.length+' байт. После обработки '+item.width+'×'+item.height+', '+(size/1e6).toFixed(1)+' МБ. Превью: '+(files.length-1)+'. SHA-256: '+hash)
+   }
    for(const file of files)fs.copyFileSync(dir+'/'+file,'media/'+file,fs.constants.COPYFILE_EXCL)
    fs.writeFileSync('works.js',prefix+JSON.stringify([...list,item],null,2)+'\n')
    const paths=['works.js',...files.map(f=>'media/'+f)]
