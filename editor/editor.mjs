@@ -19,6 +19,7 @@ function entries(){
   for(const [kind,ids] of Object.entries(types))
    ids.forEach((id,i)=>rows.push({group,kind,id,title:catalog.names[id]||kind+' '+(i+1)}))
  for(const item of works()){
+  if(item.category)continue
   if(item.order){
    const rank=id=>item.order.indexOf(id)
    rows.sort((a,b)=>rank(a.id)-rank(b.id))
@@ -32,6 +33,7 @@ const git=(...a)=>run('git',...a)
 const push=()=>cloud?git('push','origin','main'):git('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push','origin','main')
 const prefix='const portfolioWorks = '
 const works=()=>JSON.parse(fs.readFileSync('works.js','utf8').slice(prefix.length))
+const categories=()=>works().filter(x=>x.category)
 function prepare(input,dir,item){
  const {kind,id}=item
  const path=(p='',ext='webp')=>dir+'/'+p+id+'.'+ext
@@ -87,12 +89,27 @@ http.createServer(async(req,res)=>{
    git('pull','--ff-only','origin','main')
    if(git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Предыдущая отправка не завершена. Повтори отправку.')
   }
+  if(req.url==='/library')return res.end(JSON.stringify({rows:entries(),categories:categories()}))
   if(req.url==='/list')return res.end(JSON.stringify(entries()))
   if(req.url==='/settings')return res.end(JSON.stringify({...settings(),rows:entries()}))
   if(req.url==='/content'){
    dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
    await update(req,dir,run,git)
    push()
+  }else if(req.url==='/category'){
+   let body=''
+   req.setEncoding('utf8')
+   for await(const chunk of req){body+=chunk;if(body.length>1500)throw Error('Слишком длинное название')}
+   const values=JSON.parse(body)
+   const labels=['ru','uk','en'].map(l=>String(values[l]||'').trim().normalize())
+   if(labels.some(x=>!x||x.length>40||/[<>&\x00-\x1f]/.test(x)))throw Error('Название должно содержать от 1 до 40 символов без < > &')
+   const existing=categories(),data=settings().data
+   if(labels.some((v,i)=>[...Object.keys(catalog.baseGroups),...data.labels[['ru','uk','en'][i]].slice(0,3),...existing.map(c=>c.category[i])].some(x=>x.toLowerCase()===v.toLowerCase())))throw Error('Такой раздел уже существует')
+   const group='custom-'+randomUUID()
+   fs.writeFileSync('works.js',prefix+JSON.stringify([...works(),{group,category:labels}],null,2)+'\n')
+   git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio category '+group,'--','works.js')
+   push()
+   return res.end(group)
   }else if(req.url==='/order'){
    let body=''
    for await(const chunk of req){body+=chunk;if(body.length>100000)throw Error('Слишком большой список')}
@@ -119,14 +136,15 @@ http.createServer(async(req,res)=>{
    git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio remove '+id,'--','works.js')
    push()
   }else if(req.url==='/retry'){
-   if(!/^Portfolio (upload|remove|order|content) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
+   if(!/^Portfolio (upload|remove|order|content|category) /.test(git('log','-1','--format=%s')))throw Error('Нет загрузки для повтора')
    push()
   }else{
    if(req.url!=='/publish'||git('rev-parse','HEAD')!==git('rev-parse','origin/main'))throw Error('Проверь предыдущую публикацию')
    if(+req.headers['content-length']>300000000)throw Error('Лимит 300 МБ')
    const form=await new Request(origin,{method:'POST',body:req,headers:req.headers,duplex:'half'}).formData()
    const [group,kind,title]=['group','kind','title'].map(k=>String(form.get(k)||'').trim())
-   if(!['Gambling','Health','SMM'].includes(group)||!['video','image','pwa'].includes(kind)||kind==='pwa'&&group!=='Gambling'||/[<>&]/.test(title)||title.length>80)throw Error('Проверь раздел и название')
+   const custom=categories().some(c=>c.group===group)
+   if(!custom&&!Object.hasOwn(catalog.baseGroups,group)||!['video','image','pwa'].includes(kind)||kind==='pwa'&&!custom&&group!=='Gambling'||/[<>&]/.test(title)||title.length>80)throw Error('Проверь раздел и название')
    const list=works(),id=Date.now(),item={group,kind,title,id}
    dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
    fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))

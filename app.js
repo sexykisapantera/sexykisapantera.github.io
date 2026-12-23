@@ -14,7 +14,8 @@ function icon(k){return '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="'+
 all('[data-icon]').forEach(el=>el.innerHTML=icon(el.dataset.icon))
 const {copy,bios,companies,schools,identity}=content
 const esc=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
-const category=key=>content.labels[lang][['Gambling','Health','SMM'].indexOf(key)]
+const customLabels=new Map()
+const category=key=>customLabels.get(key)?.[['ru','uk','en'].indexOf(lang)]??content.labels[lang][['Gambling','Health','SMM'].indexOf(key)]
 const [brand,copyright,email,telegram,tgUrl,linkedin,inUrl,alt,pageTitle,description]=identity
 document.title=pageTitle
 $('meta[name=description]').content=description
@@ -42,6 +43,11 @@ const duration=[22,37,21,33,25,30,19,21,20,15,24,23,15,24,22,15,34,34,33,10]
 const uploads=new Map()
 for(const item of portfolioWorks){
  const {id,group,kind,title,seconds}=item
+ if(item.category){
+  customLabels.set(group,item.category)
+  groups[group]={video:[],image:[],pwa:[]}
+  continue
+ }
  if(item.order){
   groups[group][kind].sort((a,b)=>item.order.indexOf(a)-item.order.indexOf(b))
   continue
@@ -54,6 +60,10 @@ for(const item of portfolioWorks){
  groups[group][kind].unshift(id)
  names[id]=title
  duration[id]=seconds
+}
+for(const key of customLabels.keys()){
+ for(const kind of Object.keys(groups[key]))if(!groups[key][kind].length)delete groups[key][kind]
+ if(!Object.keys(groups[key]).length)delete groups[key]
 }
 function pref(k,v){try{if(v)return localStorage.setItem(k,v);return localStorage.getItem(k)}catch{}}
 let lang=pref('lang')||'en',light=pref('theme')==='light',group='Gambling',type='video',current=0
@@ -97,7 +107,7 @@ function render(){
  all('.close').forEach(btn=>btn.ariaLabel=c[8])
  $('#prev').ariaLabel=c[9];$('#next').ariaLabel=c[10]
  theme()
- controls('nav',Object.keys(groups),group,k=>esc(category(k))+'<small>'+Object.values(groups[k]).flat().length+'</small>',k=>{group=k;if(!groups[k][type])type='video'})
+ controls('nav',Object.keys(groups),group,k=>esc(category(k))+'<small>'+Object.values(groups[k]).flat().length+'</small>',k=>{group=k;if(!groups[k][type]?.length)type=Object.keys(groups[k]).find(t=>groups[k][t].length)||'video'})
  controls('#types',Object.keys(groups[group]),type,k=>icon(k)+esc(({video:c[4],image:c[5],pwa:content.labels[lang][3]})[k]),k=>type=k)
  grid.className=type
  grid.replaceChildren()
@@ -122,8 +132,8 @@ all('dialog').forEach(d=>{
 })
 
 function sample(name,i){
- const ids=groups[name].video
- const id=ids.includes([12,13,19][i])?[12,13,19][i]:ids[0]??groups[name].image[0]??groups[name].pwa?.[0]
+ const ids=groups[name].video||[]
+ const id=ids.includes([12,13,19][i])?[12,13,19][i]:ids[0]??groups[name].image?.[0]??groups[name].pwa?.[0]
  return id===undefined?'':'<img alt="" src="media/s'+id+'.webp">'
 }
 function profile(t){

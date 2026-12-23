@@ -237,7 +237,7 @@ body:has(#siteView[open]){overflow:hidden}
   for(const row of rows){
    const wrap=el('div',titles)
    const image=el('img',wrap);image.loading='lazy';image.src=site+'media/s'+row.id+'.webp'
-   field(wrap,draft.titles,row.id,row.group+' · '+(row.title||row.kind),false,row.title)
+   field(wrap,draft.titles,row.id,([...group.options].find(o=>o.value===row.group)?.text||row.group)+' · '+(row.title||row.kind),false,row.title)
   }
   changed()
  }
