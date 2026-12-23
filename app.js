@@ -65,10 +65,12 @@ for(const key of customLabels.keys()){
  for(const kind of Object.keys(groups[key]))if(!groups[key][kind].length)delete groups[key][kind]
  if(!Object.keys(groups[key]).length)delete groups[key]
 }
+const layout=content.categoryLayout||{order:[],deleted:[]}
+const visibleGroups=[...new Set([...layout.order,...Object.keys(groups)])].filter(k=>Object.hasOwn(groups,k)&&!layout.deleted.includes(k))
 function pref(k,v){try{if(v)return localStorage.setItem(k,v);return localStorage.getItem(k)}catch{}}
-let lang=pref('lang')||'en',light=pref('theme')==='light',group='Gambling',type='video',current=0
+let lang=pref('lang')||'en',light=pref('theme')==='light',group=visibleGroups[0],type=Object.keys(groups[group]||{}).find(k=>groups[group][k].length)||'video',current=0
 const destination=new URLSearchParams(location.search)
-if(Object.hasOwn(groups,destination.get('group'))&&Object.hasOwn(groups[destination.get('group')],destination.get('kind'))){
+if(visibleGroups.includes(destination.get('group'))&&Object.hasOwn(groups[destination.get('group')],destination.get('kind'))){
  group=destination.get('group');type=destination.get('kind')
 }
 const phoneView=matchMedia('(max-width: 760px), (max-height: 540px) and (pointer:coarse)')
@@ -82,7 +84,7 @@ function theme(){
  $('#theme').innerHTML=icon(light?'moon':'sun')
  $('#theme').ariaLabel=copy[lang][light?7:6]
 }
-function list(){return groups[group][type]}
+function list(){return groups[group]?.[type]||[]}
 function label(id,i){return content.titles[id]||names[id]||category(group)+' · '+(type==='pwa'?content.labels[lang][3]:copy[lang][5])+' '+String(i+1).padStart(2,'0')}
 function controls(selector,items,selected,format,change){
  const box=$(selector)
@@ -107,8 +109,8 @@ function render(){
  all('.close').forEach(btn=>btn.ariaLabel=c[8])
  $('#prev').ariaLabel=c[9];$('#next').ariaLabel=c[10]
  theme()
- controls('nav',Object.keys(groups),group,k=>esc(category(k))+'<small>'+Object.values(groups[k]).flat().length+'</small>',k=>{group=k;if(!groups[k][type]?.length)type=Object.keys(groups[k]).find(t=>groups[k][t].length)||'video'})
- controls('#types',Object.keys(groups[group]),type,k=>icon(k)+esc(({video:c[4],image:c[5],pwa:content.labels[lang][3]})[k]),k=>type=k)
+ controls('nav',visibleGroups,group,k=>esc(category(k))+'<small>'+Object.values(groups[k]).flat().length+'</small>',k=>{group=k;if(!groups[k][type]?.length)type=Object.keys(groups[k]).find(t=>groups[k][t].length)||'video'})
+ controls('#types',Object.keys(groups[group]||{}),type,k=>icon(k)+esc(({video:c[4],image:c[5],pwa:content.labels[lang][3]})[k]),k=>type=k)
  grid.className=type
  grid.replaceChildren()
  list().forEach((id,i)=>{
@@ -132,6 +134,7 @@ all('dialog').forEach(d=>{
 })
 
 function sample(name,i){
+ i=Object.keys(baseGroups).indexOf(name)
  const ids=groups[name].video||[]
  const id=ids.includes([12,13,19][i])?[12,13,19][i]:ids[0]??groups[name].image?.[0]??groups[name].pwa?.[0]
  return id===undefined?'':'<img alt="" src="media/s'+id+'.webp">'
@@ -148,7 +151,7 @@ function profile(t){
  <div class="school"><strong>${school[0]} <small>${school[1]}</small></strong>${t[17]}</div>
  <div class="school"><strong>${school[2]}</strong>${t[18]}</div>
  <h3>${t[21]}</h3>
- <div class="samples">${Object.keys(groups).map((name,i)=>`<a href="#portfolio" data-group="${name}">${sample(name,i)}${esc(category(name))} ${icon('arrow')}</a>`).join('')}</div>
+ <div class="samples">${visibleGroups.map((name,i)=>`<a href="#portfolio" data-group="${name}">${sample(name,i)}${esc(category(name))} ${icon('arrow')}</a>`).join('')}</div>
  </div>`
 }
 

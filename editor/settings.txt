@@ -156,6 +156,7 @@ body:has(#siteView[open]){overflow:hidden}
   }
   translationState()
  }
+ window.hasContentDraft=()=>loaded&&diff().length>0
  function diff(){
   return [...fields.filter(f=>f.ref[f.key]!==f.start).map(f=>f.name+' → '+(f.ref[f.key]||'пусто')),...Object.values(files).map(f=>f.name)]
  }
@@ -235,6 +236,7 @@ body:has(#siteView[open]){overflow:hidden}
   lang.onchange()
   const titles=block('Подписи к работам')
   for(const row of rows){
+   if(draft.categoryLayout?.deleted.includes(row.group))continue
    const wrap=el('div',titles)
    const image=el('img',wrap);image.loading='lazy';image.src=site+'media/s'+row.id+'.webp'
    field(wrap,draft.titles,row.id,([...group.options].find(o=>o.value===row.group)?.text||row.group)+' · '+(row.title||row.kind),false,row.title)

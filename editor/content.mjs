@@ -21,6 +21,7 @@ export async function update(req,dir,run,git){
  const data=JSON.parse(form.get('data'))
  data.background=old.background
  data.images=old.images
+ if(old.categoryLayout)data.categoryLayout=old.categoryLayout
  validate({...data,titles:{}},{...old,titles:{}})
  if(!data.titles||Array.isArray(data.titles)||typeof data.titles!=='object'||Object.entries(data.titles).some(([k,v])=>!/^\d+$/.test(k)||typeof v!=='string'||v.length>100))throw Error('Проверь подписи работ')
  for(const link of [data.identity[4],data.identity[6],...data.companies.map(c=>c[1])]){

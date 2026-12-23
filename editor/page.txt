@@ -19,6 +19,7 @@
 <p>Пустые поля получат основное название. На сайте раздел появится после первой работы.</p>
 <button>Создать категорию</button><output aria-live="polite"></output>
 </form></details>
+<!--manage-->
 <button id="retry" hidden>Повторить отправку</button>
 <p>Перетащи карточку на нужное место или выдели ⠿ и используй стрелки клавиатуры.</p>
 <section id="sorting" hidden><button id="saveOrder">Опубликовать порядок</button><button id="undoOrder">Сбросить</button></section>
@@ -66,7 +67,7 @@ function dirty(){return ids().join()!==before.join()}
 function sync(){
  const changed=dirty()
  sorting.hidden=!changed
- for(const el of [categoryForm.querySelector('button'),group,kind,file,form.querySelector('button'),...library.querySelectorAll('button:not(.grip)')])el.disabled=changed||saving
+ for(const el of [manageButton,categoryForm.querySelector('button'),group,kind,file,form.querySelector('button'),...library.querySelectorAll('button:not(.grip)')])el.disabled=changed||saving
 }
 function clearMarks(){for(const r of library.children)r.classList.remove('above','below')}
 function move(row,target,after){
@@ -132,12 +133,96 @@ function draw(){
   row.append(grip,img,label,btn);library.append(row)
  })
 }
+let categoryData=[],categoryDraft=[],movingCat
+const modal=document.querySelector('#categoryDialog')
+const manageButton=document.querySelector('#manage')
+const cats=document.querySelector('#activeCategories'),bin=document.querySelector('#categoryBin')
+const catMessage=document.querySelector('#categoryMessage'),saveCats=document.querySelector('#saveCategories')
+const catChanged=()=>modal.open&&JSON.stringify(categoryData)!==JSON.stringify(categoryDraft)
+function catUpdate(){
+ saveCats.disabled=saving||!catChanged()
+ catMessage.textContent=catChanged()?'Есть неопубликованные изменения':''
+}
+function catMove(source,target){
+ const a=categoryDraft.indexOf(source),b=categoryDraft.indexOf(target)
+ if(a<0||b<0||a===b)return
+ categoryDraft.splice(a,1);categoryDraft.splice(b,0,source)
+ drawCategories()
+ cats.querySelector('[data-key="'+source.group+'"] .handle').focus()
+}
+function drawCategories(){
+ cats.replaceChildren();bin.replaceChildren()
+ const active=categoryDraft.filter(c=>!c.deleted)
+ for(const c of categoryDraft){
+  const row=document.createElement('div')
+  row.className='catRow';row.dataset.key=c.group
+  const grip=document.createElement('button')
+  grip.className='handle';grip.textContent='⠿';grip.draggable=!c.deleted;grip.disabled=c.deleted
+  grip.ariaLabel='Переместить '+c.category[0]
+  const count=document.createElement('small')
+  count.textContent=rows.filter(r=>r.group===c.group).length
+  grip.append(count);row.append(grip)
+  grip.onkeydown=e=>{
+   const d={ArrowUp:-1,ArrowDown:1}[e.key]
+   if(d){e.preventDefault();catMove(c,active[active.indexOf(c)+d])}
+  }
+  grip.ondragstart=e=>{
+   movingCat=c;e.dataTransfer.setData('text/plain',c.group);e.dataTransfer.effectAllowed='move'
+   row.classList.add('dragging')
+  }
+  const clear=()=>row.classList.remove('dropTop','dropBottom')
+  grip.ondragend=()=>{movingCat=null;row.classList.remove('dragging');cats.querySelectorAll('.catRow').forEach(r=>r.classList.remove('dropTop','dropBottom'))}
+  row.ondragover=e=>{
+   if(!movingCat||c.deleted||movingCat===c)return
+   e.preventDefault();row.classList.add(active.indexOf(movingCat)<active.indexOf(c)?'dropBottom':'dropTop')
+  }
+  row.ondragleave=clear
+  row.ondrop=e=>{e.preventDefault();if(movingCat&&!c.deleted)catMove(movingCat,c);movingCat=null}
+  for(const [i,language] of ['Русский','Українська','English'].entries()){
+   const label=document.createElement('label'),input=document.createElement('input')
+   label.textContent=language;input.value=c.category[i];input.maxLength=40;input.disabled=c.deleted
+   input.oninput=()=>{c.category[i]=input.value;catUpdate()}
+   label.append(input);row.append(label)
+  }
+  const toggle=document.createElement('button')
+  toggle.textContent=c.deleted?'Восстановить':'Удалить';toggle.className='removeCat'
+  toggle.onclick=()=>{
+   if(!c.deleted&&!confirm('Убрать «'+c.category[0]+'» с сайта после публикации? Все работы сохранятся.'))return
+   c.deleted=!c.deleted;drawCategories()
+  }
+  row.append(toggle);(c.deleted?bin:cats).append(row)
+ }
+ bin.parentElement.hidden=!bin.children.length
+ catUpdate()
+}
+manageButton.onclick=()=>{
+ if(saving||dirty())return
+ if(window.hasContentDraft?.()){alert('Сначала опубликуй или сбрось изменения содержания.');return}
+ categoryDraft=structuredClone(categoryData);modal.showModal();drawCategories()
+}
+modal.oncancel=e=>{if(saving||catChanged()&&!confirm('Закрыть без сохранения изменений категорий?'))e.preventDefault()}
+document.querySelector('#cancelCategories').onclick=()=>(!saving&&(!catChanged()||confirm('Закрыть без сохранения изменений категорий?'))&&modal.close())
+saveCats.onclick=async()=>{
+ if(saving||!catChanged())return
+ saving=true;sync();clearTimeout(timer);modal.inert=true
+ catMessage.textContent='Публикую…'
+ try{
+  await api('/categories',null,JSON.stringify({before:categoryData,after:categoryDraft}))
+  await refresh();modal.close()
+  out.textContent='Категории отправлены на GitHub. Сайт обновится после сборки Pages.'
+  retryButton.hidden=true
+ }catch(e){catMessage.textContent=e.message;retryButton.hidden=false}
+ finally{modal.inert=false;saving=false;sync()}
+}
+window.addEventListener('beforeunload',e=>{if(catChanged()){e.preventDefault();e.returnValue=''}})
 const categoryForm=document.querySelector('#categoryForm')
 async function refresh(selected=group.value){
  const data=JSON.parse(await api('/library'))
  rows=data.rows
- for(const option of [...group.options].slice(3))option.remove()
- for(const c of data.categories)group.add(new Option(c.category[0],c.group))
+ categoryData=data.categories
+ manageButton.disabled=saving
+ group.replaceChildren()
+ for(const c of data.categories)if(!c.deleted)group.add(new Option(c.category[0],c.group))
  if([...group.options].some(o=>o.value===selected))group.value=selected
  group.onchange()
  draw()

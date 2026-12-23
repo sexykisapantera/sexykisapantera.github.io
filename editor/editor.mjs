@@ -1,3 +1,4 @@
+import {categoryList,editCategories} from './categories.mjs'
 import {preview} from './preview.mjs'
 import {settings,update} from './content.mjs'
 import http from 'node:http'
@@ -8,6 +9,7 @@ import catalog from '../catalog.js'
 import {fileURLToPath} from 'node:url'
 import os from 'node:os'
 const page=fs.readFileSync(new URL('page.txt',import.meta.url),'utf8').replace('<!--settings-->',()=>fs.readFileSync(new URL('settings.txt',import.meta.url),'utf8'))
+.replace('<!--manage-->',()=>fs.readFileSync(new URL('manage.txt',import.meta.url),'utf8'))
 process.chdir(fileURLToPath(new URL('../',import.meta.url)))
 const cloud=process.env.CODESPACE_NAME
 const origin=cloud?'https://'+cloud+'-4174.'+process.env.GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN:'http://127.0.0.1:4175'
@@ -33,7 +35,7 @@ const git=(...a)=>run('git',...a)
 const push=()=>cloud?git('push','origin','main'):git('-c','credential.helper=','-c','credential.helper=!gh auth git-credential','push','origin','main')
 const prefix='const portfolioWorks = '
 const works=()=>JSON.parse(fs.readFileSync('works.js','utf8').slice(prefix.length))
-const categories=()=>works().filter(x=>x.category)
+const categories=()=>categoryList(settings().data,catalog.baseGroups,works())
 function prepare(input,dir,item){
  const {kind,id}=item
  const path=(p='',ext='webp')=>dir+'/'+p+id+'.'+ext
@@ -96,6 +98,20 @@ http.createServer(async(req,res)=>{
    dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
    await update(req,dir,run,git)
    push()
+  }else if(req.url==='/categories'){
+   let body=''
+   req.setEncoding('utf8')
+   for await(const chunk of req){body+=chunk;if(body.length>500000)throw Error('Слишком большой список')}
+   const {data}=settings(),items=works()
+   editCategories(data,catalog.baseGroups,items,JSON.parse(body))
+   const files=[]
+   for(const [file,source] of [['content.js','const content = '+JSON.stringify(data,null,2)],['works.js',prefix+JSON.stringify(items,null,2)]]){
+    if(fs.readFileSync(file,'utf8').trim()===source)continue
+    fs.writeFileSync(file,source+'\n');files.push(file)
+   }
+   if(!files.length)throw Error('Нет изменений')
+   git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio category update','--',...files)
+   push()
   }else if(req.url==='/category'){
    let body=''
    req.setEncoding('utf8')
@@ -103,8 +119,8 @@ http.createServer(async(req,res)=>{
    const values=JSON.parse(body)
    const labels=['ru','uk','en'].map(l=>String(values[l]||'').trim().normalize())
    if(labels.some(x=>!x||x.length>40||/[<>&\x00-\x1f]/.test(x)))throw Error('Название должно содержать от 1 до 40 символов без < > &')
-   const existing=categories(),data=settings().data
-   if(labels.some((v,i)=>[...Object.keys(catalog.baseGroups),...data.labels[['ru','uk','en'][i]].slice(0,3),...existing.map(c=>c.category[i])].some(x=>x.toLowerCase()===v.toLowerCase())))throw Error('Такой раздел уже существует')
+   const existing=categories().filter(c=>!c.deleted)
+   if(labels.some((v,i)=>existing.map(c=>c.category[i]).some(x=>x.toLowerCase()===v.toLowerCase())))throw Error('Такой раздел уже существует')
    const group='custom-'+randomUUID()
    fs.writeFileSync('works.js',prefix+JSON.stringify([...works(),{group,category:labels}],null,2)+'\n')
    git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio category '+group,'--','works.js')
@@ -143,8 +159,8 @@ http.createServer(async(req,res)=>{
    if(+req.headers['content-length']>300000000)throw Error('Лимит 300 МБ')
    const form=await new Request(origin,{method:'POST',body:req,headers:req.headers,duplex:'half'}).formData()
    const [group,kind,title]=['group','kind','title'].map(k=>String(form.get(k)||'').trim())
-   const custom=categories().some(c=>c.group===group)
-   if(!custom&&!Object.hasOwn(catalog.baseGroups,group)||!['video','image','pwa'].includes(kind)||kind==='pwa'&&!custom&&group!=='Gambling'||/[<>&]/.test(title)||title.length>80)throw Error('Проверь раздел и название')
+   const custom=!Object.hasOwn(catalog.baseGroups,group)
+   if(!categories().some(c=>!c.deleted&&c.group===group)||!['video','image','pwa'].includes(kind)||kind==='pwa'&&!custom&&group!=='Gambling'||/[<>&]/.test(title)||title.length>80)throw Error('Проверь раздел и название')
    const list=works(),id=Date.now(),item={group,kind,title,id}
    dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
    fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))

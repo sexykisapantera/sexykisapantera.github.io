@@ -1,0 +1,28 @@
+<style>
+#manage{background:#352831;width:auto;margin:12px 0}
+#categoryDialog{width:min(900px,96vw);max-height:90dvh;color:white;background:#151115;border:1px solid #533841;border-radius:20px;padding:20px}
+#categoryDialog::backdrop{background:#080609cc}
+#categoryDialog h2{margin:0}
+#categoryDialog p{margin:12px 0}
+#categoryDialog button{width:auto;margin:0;padding:10px 14px}
+#categoryDialog button:not(#saveCategories){background:#382932}
+#categoryDialog footer{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;position:sticky;bottom:0;padding:12px 0;background:#151115}
+#categoryDialog .catRow{background:#211b20;border:1px solid #46363e;border-radius:12px;padding:12px;display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr)) auto;gap:10px;align-items:center;margin:10px 0}
+#categoryDialog .catRow label{margin:0;font-size:12px}
+#categoryDialog input{padding:10px;margin:5px 0 0}
+#categoryDialog .handle{cursor:grab;font-size:20px;touch-action:none}
+#categoryDialog .dropTop{border-top-color:#ff617b}
+#categoryDialog .dropBottom{border-bottom-color:#ff617b}
+#categoryDialog .removeCat{color:#ffa5b3}
+#categoryDialog small{display:block;text-align:center;font-size:12px}
+#categoryDialog [hidden]{display:none}
+@media(max-width:650px){#categoryDialog .catRow{grid-template-columns:auto minmax(0,1fr)}.catRow label,.catRow .removeCat{grid-column:2}.catRow .handle{grid-row:1/4}}
+</style>
+<button type="button" id="manage" disabled>Управление категориями</button>
+<dialog id="categoryDialog" aria-labelledby="manageTitle">
+<h2 id="manageTitle">Категории</h2>
+<p>Перетаскивай за ⠿ или используй стрелки ↑ ↓. Названия можно менять прямо в полях. Число под значком показывает количество работ.</p>
+<div id="activeCategories"></div>
+<details id="removedCategories"><summary>Удалённые категории</summary><p>Работы сохранены. Восстанови категорию, чтобы вернуть их на сайт.</p><div id="categoryBin"></div></details>
+<footer><output aria-live="polite" id="categoryMessage"></output><button id="cancelCategories">Закрыть</button><button id="saveCategories">Опубликовать изменения</button></footer>
+</dialog>
