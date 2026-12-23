@@ -280,7 +280,19 @@ async function uploadWork(path,sample){
   if(Number(received)!==end)throw Error('Размер загруженной части не совпал')
  }
  out.textContent=path==='/test-upload'?'Загружено 100% · Проверяю обработку без публикации…':'Загружено 100% · Обрабатываю файл и отправляю на GitHub…'
- return api(path,null,data)
+ const job=JSON.parse(await api(path,null,data))
+ const start=Date.now()
+ let failures=0
+ for(;;){
+  await new Promise(resolve=>setTimeout(resolve,2500))
+  let result
+  try{result=JSON.parse(await api('/upload-status',job.key));failures=0}
+  catch(err){if(++failures>=5)throw err;continue}
+  if(result.state==='done')return result.message
+  if(result.state==='failed')throw Error(result.message)
+  const stage=result.state==='pushing'?'Отправляю на GitHub':'Обрабатываю файл'
+  out.textContent='Загружено 100% · '+stage+' · '+Math.floor((Date.now()-start)/1000)+' с'
+ }
 }
 async function send(path,id,sample=false){
  saving=true;clearTimeout(timer)

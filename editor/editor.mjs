@@ -1,3 +1,7 @@
+import {execFile} from 'node:child_process'
+import {promisify} from 'node:util'
+const execute=promisify(execFile)
+const jobs=new Map()
 import {createHash} from 'node:crypto'
 import {receive,take} from './uploads.mjs'
 import {categoryList,editCategories} from './categories.mjs'
@@ -38,17 +42,17 @@ const push=()=>cloud?git('push','origin','main'):git('-c','credential.helper=','
 const prefix='const portfolioWorks = '
 const works=()=>JSON.parse(fs.readFileSync('works.js','utf8').slice(prefix.length))
 const categories=()=>categoryList(settings().data,catalog.baseGroups,works())
-function prepare(input,dir,item){
+async function prepare(input,dir,item){
  const {kind,id}=item
  const path=(p='',ext='webp')=>dir+'/'+p+id+'.'+ext
- const ff=(src,...args)=>run('ffmpeg','-v','error','-y','-protocol_whitelist','file','-i',src,...args)
+ const ff=(src,...args)=>execute('ffmpeg',['-v','error','-y','-protocol_whitelist','file','-i',src,...args],{timeout:1200000})
  const probe=src=>JSON.parse(run('ffprobe','-v','error','-protocol_whitelist','file','-select_streams','v:0','-show_entries','stream=width,height:format=duration','-of','json',src))
  const meta=probe(input)
  if(!meta.streams[0]|| (kind==='video')!==!!Number(meta.format.duration))throw Error('Проверь формат файла и тип работы')
  const video=kind==='video'
  if(video){
   const movie=path('','mp4')
-  ff(input,'-map','0:v:0','-map','0:a?','-vf','scale=min(1920\\,iw):min(1920\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-pix_fmt','yuv420p','-crf','22','-c:a','aac','-movflags','+faststart',movie)
+  await ff(input,'-map','0:v:0','-map','0:a?','-vf','scale=min(1920\\,iw):min(1920\\,ih):force_original_aspect_ratio=decrease:force_divisible_by=2','-c:v','libx264','-pix_fmt','yuv420p','-crf','22','-c:a','aac','-movflags','+faststart',movie)
   if(fs.statSync(movie).size>99000000)throw Error('Видео после сжатия больше 99 МБ')
   input=movie
   item.seconds=Math.round(+meta.format.duration)
@@ -58,7 +62,7 @@ function prepare(input,dir,item){
   const n=({'':2400,m:1280,t:800,c:400,s:200,f:1440})[p]
   const filter=p==='c'?'scale=400:400:force_original_aspect_ratio=increase,crop=400:400':
    'scale=min('+n+'\\,iw):min('+n+'\\,ih):force_original_aspect_ratio=decrease'
-  ff(input,'-frames:v','1','-vf',filter,png)
+  await ff(input,'-frames:v','1','-vf',filter,png)
   run('cwebp','-quiet','-q',p? '85':'93',png,'-o',path(p))
  }
  Object.assign(item,probe(video?input:path()).streams[0])
@@ -90,9 +94,15 @@ http.createServer(async(req,res)=>{
  // Codespaces can rewrite Origin at its reverse proxy. Require browser
  // same-origin metadata in that case, in addition to the session token.
  const sameOrigin=req.headers.origin===origin||(cloud&&req.headers['sec-fetch-site']==='same-origin')
- if(req.method!=='POST'||!sameOrigin||req.headers['x-editor']!==token||busy){res.writeHead(403);return res.end('Обнови страницу')}
+ if(req.method!=='POST'||!sameOrigin||req.headers['x-editor']!==token){res.writeHead(403);return res.end('Обнови страницу')}
+ if(req.url==='/upload-status'){
+  const job=jobs.get(req.headers['x-id'])
+  if(!job){res.writeHead(404);return res.end('Проверка недоступна. Обнови список работ.')}
+  return res.end(JSON.stringify(job))
+ }
+ if(busy){res.writeHead(409);return res.end('Сервер обрабатывает предыдущую операцию. Дождись завершения.')}
  busy=true
- let dir
+ let job,dir
  try{
   if(req.url==='/upload-start'||req.url==='/upload-part')return await receive(req,res)
   if(git('branch','--show-current')!=='main'||git('status','--porcelain','--untracked-files=no'))throw Error('В проекте есть изменения. Проверь Git.')
@@ -181,22 +191,38 @@ http.createServer(async(req,res)=>{
     dir=fs.mkdtempSync(os.tmpdir()+'/portfolio-')
     fs.writeFileSync(dir+'/input',new Uint8Array(await form.get('file').arrayBuffer()))
    }
-   const files=prepare(dir+'/input',dir,item)
+   const key=randomUUID()
+   job={state:'processing'}
+   jobs.set(key,job)
+   res.end(JSON.stringify({key}))
+   const files=await prepare(dir+'/input',dir,item)
    if(req.url==='/test-upload'){
     const input=fs.readFileSync(dir+'/input')
     const hash=createHash('sha256').update(input).digest('hex')
     const output=files.find(f=>f===id+'.mp4'||f===id+'.webp')
     const size=fs.statSync(dir+'/'+output).size
-    return res.end('Проверка пройдена без публикации. Получено '+input.length+' байт. После обработки '+item.width+'×'+item.height+', '+(size/1e6).toFixed(1)+' МБ. Превью: '+(files.length-1)+'. SHA-256: '+hash)
+    return Object.assign(job,{state:'done',message:'Проверка пройдена без публикации. Получено '+input.length+' байт. После обработки '+item.width+'×'+item.height+', '+(size/1e6).toFixed(1)+' МБ. Превью: '+(files.length-1)+'. SHA-256: '+hash})
    }
    for(const file of files)fs.copyFileSync(dir+'/'+file,'media/'+file,fs.constants.COPYFILE_EXCL)
    fs.writeFileSync('works.js',prefix+JSON.stringify([...list,item],null,2)+'\n')
    const paths=['works.js',...files.map(f=>'media/'+f)]
    git('add','--',...paths)
    git('-c','user.name=Illia Kukharishin','-c','user.email=sexykisapantera@users.noreply.github.com','commit','-qm','Portfolio upload '+id,'--',...paths)
-   push()
+   job.state='pushing'
+   const auth=cloud?[]:['-c','credential.helper=','-c','credential.helper=!gh auth git-credential']
+   await execute('git',[...auth,'-c','http.version=HTTP/1.1','-c','http.postBuffer=110000000','push','origin','main'],{timeout:300000,env:{...process.env,GIT_TERMINAL_PROMPT:'0'}})
+   return Object.assign(job,{state:'done',message:'Отправлено на GitHub. Сайт обновится после сборки Pages.'})
   }
   res.end('Отправлено на GitHub. Сайт обновится после сборки Pages.')
- }catch(e){res.statusCode=400;res.end(e.message.startsWith('Command failed')?'Ошибка обработки или Git. Посмотри окно терминала. Если не прошла отправка, нажми «Повторить отправку».':e.message)}
- finally{busy=false;if(dir)fs.rmSync(dir,{recursive:true,force:true})}
+ }catch(e){
+  if(job){
+   console.error('Upload failed',job.state,e.code)
+   job.message=job.state==='pushing'?'Работа сохранена. Нажми «Повторить отправку» для отправки в GitHub.':e.message.startsWith('Command failed')?'Ошибка обработки файла или сохранения работы. Проверь формат и журнал сервера.':e.message
+   job.state='failed'
+   return
+  }
+  res.statusCode=400;res.end(e.message.startsWith('Command failed')?'Ошибка обработки или Git. Посмотри окно терминала. Если не прошла отправка, нажми «Повторить отправку».':e.message)}
+ finally{
+  if(job)for(const [key,entry] of jobs)if(entry===job)setTimeout(()=>jobs.delete(key),1800000).unref()
+  busy=false;if(dir)fs.rmSync(dir,{recursive:true,force:true})}
 }).listen(cloud?4174:4175,'127.0.0.1',()=>console.log(origin))
